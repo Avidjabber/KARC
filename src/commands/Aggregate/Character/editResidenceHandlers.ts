@@ -1,89 +1,66 @@
 import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { buildPickList } from '../../../core/pagination.js';
 import { db } from '../../../db/index.js';
 import { loadAuthorizedSession, renderPanel } from './editShared.js';
 
-// Each residence row costs 3 components (Section + its text + its accessory button). The fixed
-// overhead is 9 (container + header + divider, nav row + 2 buttons, action row + 2 buttons), so a
-// full page is 9 + 10×3 = 39 of Discord's 40-component cap for Components V2 — adding any other
-// component to this screen means lowering this.
+// A full page is 40 components — exactly Discord's Components V2 cap: the standard pick list (container,
+// header, divider, 10 rows × 3, page indicator = 34; ◀ ▶ row = 3) plus the Clear / Cancel row (3).
+// Adding any other component to this screen means lowering the page size.
 const PAGE_SIZE = 10;
 
 function buildResidenceListComponents(
-    sessionId:           string,
-    residences:          Array<{ id: string; value: string }>,
-    currentResidenceId:  string | null,
-    page:                number,
+    sessionId:          string,
+    residences:         Array<{ id: string; value: string }>,
+    currentResidenceId: string | null,
+    page:               number,
 ): unknown[] {
-    const totalPages = Math.max(1, Math.ceil(residences.length / PAGE_SIZE));
-    const safePage    = Math.min(Math.max(page, 0), totalPages - 1);
-    const pageItems   = residences.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-
-    const sections = pageItems.map(r => {
-        const isCurrent = r.id === currentResidenceId;
-        return {
-            type:       9,
-            components: [{ type: 10, content: isCurrent ? `**${r.value}** — *current*` : r.value }],
-            accessory:  {
-                type:      2,
-                style:     isCurrent ? 2 : 1,
-                label:     isCurrent ? 'Current' : 'Select',
-                disabled:  isCurrent,
-                custom_id: `character_editpanel_residence_select:${sessionId}:${r.id}`,
-            },
-        };
-    });
-
-    const components: unknown[] = [{
-        type:       17,
-        components: [
-            { type: 10, content: 'Select a Residence:' },
-            { type: 14, divider: true },
-            ...sections,
-        ],
-    }];
-
-    if (totalPages > 1) {
-        components.push({ type: 1, components: [
-            { type: 2, style: 2, label: '◀', custom_id: `character_editpanel_residence_page:${sessionId}:${safePage - 1}`, disabled: safePage === 0 },
-            { type: 2, style: 2, label: '▶', custom_id: `character_editpanel_residence_page:${sessionId}:${safePage + 1}`, disabled: safePage === totalPages - 1 },
-        ] });
-    }
-    components.push({ type: 1, components: [
-        { type: 2, style: 4, label: 'Clear Residence', custom_id: `character_editpanel_residence_clear:${sessionId}`, disabled: currentResidenceId === null },
-        { type: 2, style: 2, label: 'Cancel', custom_id: `character_editpanel_back:${sessionId}` },
-    ] });
-
-    return components;
+    return [
+        ...buildPickList({
+            header:   '## Choose a Residence',
+            items:    residences.map(r => {
+                const isCurrent = r.id === currentResidenceId;
+                return {
+                    text:     isCurrent ? `**${r.value}** — *current*` : r.value,
+                    customId: `character_editpanel_residence_select:${sessionId}:${r.id}`,
+                    label:    isCurrent ? 'Current' : 'Select',
+                    style:    isCurrent ? 2 : 1,
+                    disabled: isCurrent,
+                };
+            }),
+            page,
+            pageId:   p => `character_editpanel_residence_page:${sessionId}:${p}`,
+            pageSize: PAGE_SIZE,
+        }),
+        { type: 1, components: [
+            { type: 2, style: 4, label: 'Clear Residence', custom_id: `character_editpanel_residence_clear:${sessionId}`, disabled: currentResidenceId === null },
+            { type: 2, style: 2, label: 'Cancel', custom_id: `character_editpanel_back:${sessionId}` },
+        ] },
+    ];
 }
 
-async function showResidencePage(interaction: ButtonInteraction, sessionId: string, page: number): Promise<void> {
+/** Shows a page of residences; with no page given, opens on the page holding the current residence. */
+async function showResidencePage(interaction: ButtonInteraction, sessionId: string, page: number | null): Promise<void> {
     const session = await loadAuthorizedSession(interaction, sessionId);
     if (!session) return;
 
     const residences = await db.residence.findMany({ orderBy: { value: 'asc' } });
+    const currentId  = session.draft.residence?.id ?? null;
+
+    if (page === null) {
+        const currentIndex = currentId ? residences.findIndex(r => r.id === currentId) : -1;
+        page = currentIndex >= 0 ? Math.floor(currentIndex / PAGE_SIZE) : 0;
+    }
 
     await interaction.update({
         flags:      MessageFlags.IsComponentsV2,
-        components: buildResidenceListComponents(sessionId, residences, session.draft.residence?.id ?? null, page),
+        components: buildResidenceListComponents(sessionId, residences, currentId, page),
     } as never);
 }
 
 // customId: character_editpanel_residence:<sessionId>
 export async function handleEditPanelResidenceButton(interaction: ButtonInteraction): Promise<void> {
     const sessionId = interaction.customId.slice('character_editpanel_residence:'.length);
-
-    const session = await loadAuthorizedSession(interaction, sessionId);
-    if (!session) return;
-
-    const residences   = await db.residence.findMany({ orderBy: { value: 'asc' } });
-    const currentId     = session.draft.residence?.id ?? null;
-    const currentIndex  = currentId ? residences.findIndex(r => r.id === currentId) : -1;
-    const initialPage   = currentIndex >= 0 ? Math.floor(currentIndex / PAGE_SIZE) : 0;
-
-    await interaction.update({
-        flags:      MessageFlags.IsComponentsV2,
-        components: buildResidenceListComponents(sessionId, residences, currentId, initialPage),
-    } as never);
+    await showResidencePage(interaction, sessionId, null);
 }
 
 // customId: character_editpanel_residence_page:<sessionId>:<page>

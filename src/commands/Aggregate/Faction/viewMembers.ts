@@ -1,14 +1,12 @@
 import { ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
-import { buildGroupPickerComponents } from './groupPicker.js';
+import { buildPagedPanel } from '../../../core/pagination.js';
+import { buildFactionPickerComponents } from './factionPicker.js';
 import { db } from '../../../db/index.js';
 
-// channelId → last public viewmembers message in that channel, so re-running deletes the old one
-const activeMessages = new Map<string, { channelId: string; messageId: string }>();
-
-export function fetchGroupWithMembers(groupId: string) {
-    return db.group.findUnique({
-        where:   { id: groupId },
+export function fetchFactionWithMembers(factionId: string) {
+    return db.faction.findUnique({
+        where:   { id: factionId },
         include: {
             roles: {
                 include: { members: { select: { userId: true, character: { select: { name: true } } } } },
@@ -20,11 +18,11 @@ export function fetchGroupWithMembers(groupId: string) {
 
 // Discord caps a single Text Display's content at 4000 chars — stay well under that.
 const MAX_CHARS_PER_PAGE = 3500;
-// Discord caps a message at 40 components. Fixed overhead is 10 (container, 3 header texts, divider,
-// nav row + 2 buttons, Update row + button), leaving 30 for role blocks.
-const MAX_BLOCKS_PER_PAGE = 30;
+// Discord caps a message at 40 components. Fixed overhead is 11 (container, 3 header texts, divider,
+// page indicator, nav row + 2 buttons, Update row + button), leaving 29 for role blocks.
+const MAX_BLOCKS_PER_PAGE = 29;
 
-export type GroupWithMemberRoles = {
+export type FactionWithMemberRoles = {
     id:       string;
     codeName: string;
     name:     string;
@@ -40,8 +38,8 @@ export type GroupWithMemberRoles = {
 
 type RoleData = { header: string; contHeader: string; lines: string[] };
 
-function buildRoleData(group: GroupWithMemberRoles): RoleData[] {
-    const sortedRoles = [...group.roles].sort((a, b) => b.position - a.position);
+function buildRoleData(faction: FactionWithMemberRoles): RoleData[] {
+    const sortedRoles = [...faction.roles].sort((a, b) => b.position - a.position);
     return sortedRoles.map(role => {
         const members = [...role.members].sort((a, b) => a.character.name.localeCompare(b.character.name));
         const lines = members.length > 0
@@ -117,16 +115,16 @@ function paginateRoles(roles: RoleData[]): string[][] {
     return pages.filter(p => p.length > 0).length > 0 ? pages.filter(p => p.length > 0) : [[]];
 }
 
-export function buildViewMembersComponents(group: GroupWithMemberRoles, page = 0): unknown[] {
-    const pages           = paginateRoles(buildRoleData(group));
+export function buildViewMembersComponents(faction: FactionWithMemberRoles, page = 0): unknown[] {
+    const pages           = paginateRoles(buildRoleData(faction));
     const totalPages      = pages.length;
     const safePage        = Math.min(Math.max(page, 0), totalPages - 1);
     const pageBlocks      = pages[safePage];
-    const totalCharacters = group.roles.reduce((sum, r) => sum + r.members.length, 0);
+    const totalCharacters = faction.roles.reduce((sum, r) => sum + r.members.length, 0);
 
     const inner: unknown[] = [
-        { type: 10, content: `## ${group.name}` },
-        { type: 10, content: `-# Owner: <@${group.ownerId}>` },
+        { type: 10, content: `## ${faction.name}` },
+        { type: 10, content: `-# Owner: <@${faction.ownerId}>` },
         { type: 10, content: `**Total characters:** ${totalCharacters}` },
         { type: 14, divider: true },
     ];
@@ -137,75 +135,31 @@ export function buildViewMembersComponents(group: GroupWithMemberRoles, page = 0
         for (const block of pageBlocks) inner.push({ type: 10, content: block });
     }
 
-    const components: unknown[] = [{ type: 17, components: inner }];
-
-    if (totalPages > 1) {
-        components.push({
-            type:       1,
-            components: [
-                { type: 2, style: 2, label: '◀', custom_id: `group_viewmembers_page:${group.id}:${safePage - 1}`, disabled: safePage === 0 },
-                { type: 2, style: 2, label: '▶', custom_id: `group_viewmembers_page:${group.id}:${safePage + 1}`, disabled: safePage === totalPages - 1 },
-            ],
-        });
-    }
-    components.push({ type: 1, components: [{ type: 2, style: 1, label: 'Update', custom_id: `group_viewmembers_update:${group.id}` }] });
+    const components = buildPagedPanel(inner, safePage, totalPages, p => `faction_viewmembers_page:${faction.id}:${p}`);
+    components.push({ type: 1, components: [{ type: 2, style: 1, label: 'Update', custom_id: `faction_viewmembers_update:${faction.id}` }] });
 
     return components;
 }
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    const guildId = interaction.guildId!;
-
-    // This command is public when there's something to show, but replies ephemerally when
-    // there isn't — so unlike most commands it issues its own first reply (not auto-deferred),
-    // since Discord fixes ephemeral-vs-public at that first reply and an editReply can't change it.
-    const groups = await db.group.findMany({
-        where:   { guildId },
+    // Always opens the (ephemeral) picker, even for a single faction — picking one posts its member list
+    // publicly; see handleFactionPickView.
+    const factions = await db.faction.findMany({
+        where:   { guildId: interaction.guildId! },
         select:  { id: true, codeName: true, name: true },
         orderBy: { name: 'asc' },
     });
 
-    if (groups.length === 0) {
-        await interaction.reply({
-            flags:      MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'No groups exist in this server.' }] }],
+    if (factions.length === 0) {
+        await interaction.editReply({
+            flags:      MessageFlags.IsComponentsV2,
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'No factions exist in this server.' }] }],
         } as never);
         return;
     }
 
-    // Public — acknowledge immediately with a placeholder, then edit in the real result once ready.
-    await interaction.reply({
+    await interaction.editReply({
         flags:      MessageFlags.IsComponentsV2,
-        components: [{ type: 17, components: [{ type: 10, content: '-# Loading...' }] }],
+        components: buildFactionPickerComponents(factions, 0, 'viewmembers'),
     } as never);
-
-    // Delete the previous viewmembers post in this channel so it doesn't fill up
-    const prev = activeMessages.get(interaction.channelId);
-    if (prev) {
-        try {
-            const ch = await interaction.client.channels.fetch(prev.channelId);
-            if (ch?.isTextBased()) {
-                const msg = await ch.messages.fetch(prev.messageId);
-                await msg.delete();
-            }
-        } catch { /* already deleted or no permission — ignore */ }
-        activeMessages.delete(interaction.channelId);
-    }
-
-    if (groups.length === 1) {
-        const group = await fetchGroupWithMembers(groups[0].id);
-        await interaction.editReply({
-            flags:      MessageFlags.IsComponentsV2,
-            components: buildViewMembersComponents(group!, 0),
-        } as never);
-    } else {
-        await interaction.editReply({
-            flags:      MessageFlags.IsComponentsV2,
-            components: buildGroupPickerComponents(groups, 0, 'viewmembers'),
-        } as never);
-    }
-
-    // Track the new message so the next invocation can remove it
-    const posted = await interaction.fetchReply();
-    activeMessages.set(interaction.channelId, { channelId: posted.channelId, messageId: posted.id });
 }

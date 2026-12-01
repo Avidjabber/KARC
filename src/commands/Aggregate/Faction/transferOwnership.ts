@@ -1,11 +1,12 @@
 import { ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
-import { db } from '../../../db/index.js';
+import { isServerAdmin } from '../../../core/permissions.js';
+import { findFactionByCode } from './shared.js';
 
 const TRANSFER_TIMEOUT_MS = 10 * 60 * 1000;
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    const codeName   = interaction.options.getString('group', true);
+    const codeName   = interaction.options.getString('faction', true);
     const targetUser = interaction.options.getUser('user', true);
     const guildId    = interaction.guildId!;
     const userId     = interaction.user.id;
@@ -14,14 +15,6 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         await interaction.editReply({
             flags:      MessageFlags.IsComponentsV2,
             components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'You cannot transfer ownership to a bot.' }] }],
-        } as never);
-        return;
-    }
-
-    if (targetUser.id === userId) {
-        await interaction.editReply({
-            flags:      MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'You are already the owner.' }] }],
         } as never);
         return;
     }
@@ -35,26 +28,37 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         return;
     }
 
-    const group = await db.group.findUnique({ where: { codeName } });
+    const faction = await findFactionByCode(codeName, guildId);
 
-    if (!group || group.guildId !== guildId) {
+    if (!faction) {
         await interaction.editReply({
             flags:      MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: `No group with code name \`${codeName}\` exists in this server.` }] }],
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: `No faction with code name \`${codeName}\` exists in this server.` }] }],
         } as never);
         return;
     }
 
-    if (group.ownerId !== userId) {
+    if (faction.ownerId !== userId && !isServerAdmin(interaction)) {
         await interaction.editReply({
             flags:      MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'You are not the owner of this group.' }] }],
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'Only the faction owner or an Administrator can transfer this faction.' }] }],
         } as never);
         return;
     }
 
-    const acceptId = `group_transfer_accept:${group.id}:${userId}:${targetUser.id}`;
-    const rejectId = `group_transfer_reject:${group.id}:${userId}:${targetUser.id}`;
+    if (targetUser.id === faction.ownerId) {
+        await interaction.editReply({
+            flags:      MessageFlags.IsComponentsV2,
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: targetUser.id === userId ? 'You are already the owner.' : `<@${targetUser.id}> already owns this faction.` }] }],
+        } as never);
+        return;
+    }
+
+    // The ids carry the current owner (not the requester, who may be an Administrator) so accepting can
+    // check ownership hasn't changed since the request was made.
+    const acceptId  = `faction_transfer_accept:${faction.id}:${faction.ownerId}:${targetUser.id}`;
+    const rejectId  = `faction_transfer_reject:${faction.id}:${faction.ownerId}:${targetUser.id}`;
+    const requester = faction.ownerId === userId ? `<@${userId}>` : `<@${userId}> (Administrator, on behalf of owner <@${faction.ownerId}>)`;
 
     await interaction.editReply({
         flags:      MessageFlags.IsComponentsV2,
@@ -69,7 +73,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
             components: [
                 {
                     type:    10,
-                    content: `<@${targetUser.id}>, <@${userId}> wants to transfer ownership of **${group.name}** (\`${group.codeName}\`) to you.\n\nDo you accept? *This request expires in 10 minutes.*`,
+                    content: `<@${targetUser.id}>, ${requester} wants to transfer ownership of **${faction.name}** (\`${faction.codeName}\`) to you.\n\nDo you accept? *This request expires in 10 minutes.*`,
                 },
                 {
                     type:       1,
@@ -89,7 +93,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
                 type:       17,
                 components: [{
                     type:    10,
-                    content: `~~<@${targetUser.id}>, <@${userId}> wants to transfer ownership of **${group.name}** (\`${group.codeName}\`) to you.~~\n\n*This transfer request has expired.*`,
+                    content: `~~<@${targetUser.id}>, ${requester} wants to transfer ownership of **${faction.name}** (\`${faction.codeName}\`) to you.~~\n\n*This transfer request has expired.*`,
                 }],
             }],
         }).catch(() => null);

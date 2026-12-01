@@ -1,13 +1,10 @@
 import { AttachmentBuilder, ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { buildRoleGraphBuffer, DEFAULT_GRAPH_THEME, isGraphTheme } from '../../../core/roleGraph.js';
-import { buildGroupPickerComponents } from './groupPicker.js';
+import { buildFactionPickerComponents } from './factionPicker.js';
 import { db } from '../../../db/index.js';
 
-// channelId → last public viewroles message in that channel, so re-running deletes the old one
-const activeMessages = new Map<string, { channelId: string; messageId: string }>();
-
-export type GroupWithRoles = {
+export type FactionWithRoles = {
     id:       string;
     codeName: string;
     name:     string;
@@ -24,26 +21,26 @@ export type GroupWithRoles = {
     }>;
 };
 
-export function buildRolePanelComponents(group: GroupWithRoles): unknown[] {
+export function buildRolePanelComponents(faction: FactionWithRoles): unknown[] {
     return [
         {
             type: 17,
             components: [
-                { type: 10, content: `## ${group.name}` },
-                { type: 10, content: `-# Owner: <@${group.ownerId}>` },
+                { type: 10, content: `## ${faction.name}` },
+                { type: 10, content: `-# Owner: <@${faction.ownerId}>` },
                 { type: 14, divider: true },
                 { type: 12, items: [{ media: { url: 'attachment://roles.png' } }] },
                 { type: 1, components: [
-                    { type: 2, style: 1, label: 'Update', custom_id: `group_viewroles_update:${group.id}` },
+                    { type: 2, style: 1, label: 'Update', custom_id: `faction_viewroles_update:${faction.id}` },
                 ]},
             ],
         },
     ];
 }
 
-export async function renderRoleView(groupId: string, guildId: string): Promise<{ files: AttachmentBuilder[]; components: unknown[] } | null> {
-    const group = await db.group.findUnique({
-        where:   { id: groupId },
+export async function renderRoleView(factionId: string, guildId: string): Promise<{ files: AttachmentBuilder[]; components: unknown[] } | null> {
+    const faction = await db.faction.findUnique({
+        where:   { id: factionId },
         include: {
             roles: {
                 include: {
@@ -56,69 +53,34 @@ export async function renderRoleView(groupId: string, guildId: string): Promise<
         },
     });
 
-    if (!group || group.guildId !== guildId) return null;
+    if (!faction || faction.guildId !== guildId) return null;
 
-    const theme       = isGraphTheme(group.backgroundTheme) ? group.backgroundTheme : DEFAULT_GRAPH_THEME;
-    const graphBuffer = buildRoleGraphBuffer(group.roles, group.name, theme);
+    const theme       = isGraphTheme(faction.backgroundTheme) ? faction.backgroundTheme : DEFAULT_GRAPH_THEME;
+    const graphBuffer = buildRoleGraphBuffer(faction.roles, faction.name, theme);
     const attachment  = new AttachmentBuilder(graphBuffer, { name: 'roles.png' });
 
-    return { files: [attachment], components: buildRolePanelComponents(group) };
+    return { files: [attachment], components: buildRolePanelComponents(faction) };
 }
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    const guildId = interaction.guildId!;
-
-    // This command is public when there's something to show, but replies ephemerally when
-    // there isn't — so unlike most commands it issues its own first reply (not auto-deferred),
-    // since Discord fixes ephemeral-vs-public at that first reply and an editReply can't change it.
-    const groups = await db.group.findMany({
-        where:   { guildId },
+    // Always opens the (ephemeral) picker, even for a single faction — picking one posts its role chart
+    // publicly; see handleFactionPickView.
+    const factions = await db.faction.findMany({
+        where:   { guildId: interaction.guildId! },
         select:  { id: true, codeName: true, name: true },
         orderBy: { name: 'asc' },
     });
 
-    if (groups.length === 0) {
-        await interaction.reply({
-            flags:      MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'No groups exist in this server.' }] }],
+    if (factions.length === 0) {
+        await interaction.editReply({
+            flags:      MessageFlags.IsComponentsV2,
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'No factions exist in this server.' }] }],
         } as never);
         return;
     }
 
-    // Public — acknowledge immediately with a placeholder, then edit in the real result once ready.
-    await interaction.reply({
+    await interaction.editReply({
         flags:      MessageFlags.IsComponentsV2,
-        components: [{ type: 17, components: [{ type: 10, content: '-# Loading...' }] }],
+        components: buildFactionPickerComponents(factions, 0, 'viewroles'),
     } as never);
-
-    // Delete the previous viewroles post in this channel so it doesn't fill up
-    const prev = activeMessages.get(interaction.channelId);
-    if (prev) {
-        try {
-            const ch = await interaction.client.channels.fetch(prev.channelId);
-            if (ch?.isTextBased()) {
-                const msg = await ch.messages.fetch(prev.messageId);
-                await msg.delete();
-            }
-        } catch { /* already deleted or no permission — ignore */ }
-        activeMessages.delete(interaction.channelId);
-    }
-
-    if (groups.length === 1) {
-        const view = await renderRoleView(groups[0].id, guildId);
-        await interaction.editReply({
-            flags:      MessageFlags.IsComponentsV2,
-            files:      view!.files,
-            components: view!.components,
-        } as never);
-    } else {
-        await interaction.editReply({
-            flags:      MessageFlags.IsComponentsV2,
-            components: buildGroupPickerComponents(groups, 0, 'viewroles'),
-        } as never);
-    }
-
-    // Track the new message so the next invocation can remove it
-    const posted = await interaction.fetchReply();
-    activeMessages.set(interaction.channelId, { channelId: posted.channelId, messageId: posted.id });
 }

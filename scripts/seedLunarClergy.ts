@@ -12,7 +12,7 @@ type RoleSeed = {
     name:                string;
     position:            number;
     subName:         string;
-    canManageGroup?:     boolean;
+    canManageFaction?:     boolean;
     canManageAssignments?: boolean;
 };
 
@@ -25,19 +25,19 @@ const ROLES: RoleSeed[] = [
     { name: 'Warrior Adept',        position: 3, subName: 'Warrior' },
     { name: 'Lunar Guard',          position: 4, subName: 'Warrior' },
     { name: 'Moon Monk',            position: 4, subName: 'Warrior' },
-    { name: 'Lead Moon Monk',       position: 5, subName: 'Warrior', canManageGroup: true, canManageAssignments: true },
+    { name: 'Lead Moon Monk',       position: 5, subName: 'Warrior', canManageFaction: true, canManageAssignments: true },
 
     // Priest path
     { name: 'Moon Priest/Priestess', position: 3, subName: 'Priest' },
-    { name: 'High Priest/Priestess', position: 5, subName: 'Priest', canManageGroup: true, canManageAssignments: true },
+    { name: 'High Priest/Priestess', position: 5, subName: 'Priest', canManageFaction: true, canManageAssignments: true },
 
     // Scribe path
     { name: 'Moon-Scribe',          position: 3, subName: 'Scribe' },
     { name: 'Lunar Archivist',      position: 4, subName: 'Scribe' },
-    { name: 'Moon Keeper',          position: 5, subName: 'Scribe', canManageGroup: true, canManageAssignments: true },
+    { name: 'Moon Keeper',          position: 5, subName: 'Scribe', canManageFaction: true, canManageAssignments: true },
 
     // Leadership — Moon Bishop outranks all three top ranks
-    { name: 'Moon Bishop',          position: 7, subName: 'Leadership', canManageGroup: true, canManageAssignments: true },
+    { name: 'Moon Bishop',          position: 7, subName: 'Leadership', canManageFaction: true, canManageAssignments: true },
 ];
 
 const EDGES: [string, string][] = [
@@ -69,31 +69,31 @@ const EDGES: [string, string][] = [
 ];
 
 async function main(): Promise<void> {
-    console.log(`Seeding group "${NAME}" (${CODE_NAME})...`);
+    console.log(`Seeding faction "${NAME}" (${CODE_NAME})...`);
 
-    const group = await db.group.upsert({
-        where:  { codeName: CODE_NAME },
-        update: { name: NAME, ownerId: OWNER_ID, guildId: GUILD_ID },
+    const faction = await db.faction.upsert({
+        where:  { guildId_codeName: { guildId: GUILD_ID, codeName: CODE_NAME } },
+        update: { name: NAME, ownerId: OWNER_ID },
         create: { codeName: CODE_NAME, name: NAME, ownerId: OWNER_ID, guildId: GUILD_ID },
     });
-    console.log(`  Group: ${group.id}`);
+    console.log(`  Faction: ${faction.id}`);
 
     const roleIdMap = new Map<string, string>();
     for (const r of ROLES) {
-        const role = await db.groupRole.upsert({
-            where:  { groupId_name: { groupId: group.id, name: r.name } },
+        const role = await db.factionRole.upsert({
+            where:  { factionId_name: { factionId: faction.id, name: r.name } },
             update: {
                 position:             r.position,
                 subName:          r.subName,
-                canManageGroup:       r.canManageGroup       ?? false,
+                canManageFaction:       r.canManageFaction       ?? false,
                 canManageAssignments: r.canManageAssignments ?? false,
             },
             create: {
-                groupId:              group.id,
+                factionId:              faction.id,
                 name:                 r.name,
                 position:             r.position,
                 subName:          r.subName,
-                canManageGroup:       r.canManageGroup       ?? false,
+                canManageFaction:       r.canManageFaction       ?? false,
                 canManageAssignments: r.canManageAssignments ?? false,
             },
         });
@@ -108,7 +108,7 @@ async function main(): Promise<void> {
             console.warn(`  SKIP edge "${from}" → "${to}": role not found`);
             continue;
         }
-        await db.groupRoleProgression.upsert({
+        await db.factionRoleProgression.upsert({
             where:  { fromRoleId_toRoleId: { fromRoleId: fromId, toRoleId: toId } },
             update: {},
             create: { fromRoleId: fromId, toRoleId: toId },

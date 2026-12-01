@@ -11,50 +11,50 @@ async function showResult(interaction: ButtonInteraction, content: string, accen
     } as never);
 }
 
-// customId: group_removemembers_page:<groupId>:<page>
+// customId: faction_removemembers_page:<factionId>:<page>
 export async function handleRemoveMembersPage(interaction: ButtonInteraction): Promise<void> {
-    const [, groupId, pageStr] = interaction.customId.split(':');
+    const [, factionId, pageStr] = interaction.customId.split(':');
     const guildId = interaction.guildId!;
 
     // Re-checked on every click in case permissions changed since the command ran
-    const access = await getRemoveAccess(groupId, guildId, callerFrom(interaction));
+    const access = await getRemoveAccess(factionId, guildId, callerFrom(interaction));
     if (!access) {
         await showResult(interaction, 'You no longer have permission to do this.', colors.error);
         return;
     }
 
-    const components = await buildRemoveMembersComponents(interaction.guild!, groupId, parseInt(pageStr ?? '0', 10), access);
+    const components = await buildRemoveMembersComponents(interaction.guild!, factionId, parseInt(pageStr ?? '0', 10), access);
     if (!components) {
-        await showResult(interaction, 'This group no longer exists.', colors.error);
+        await showResult(interaction, 'This faction no longer exists.', colors.error);
         return;
     }
     await interaction.update({ flags: MessageFlags.IsComponentsV2, components } as never);
 }
 
 function fetchMember(memberId: string) {
-    return db.groupRoleMember.findUnique({
+    return db.factionRoleMember.findUnique({
         where:   { id: memberId },
-        include: { group: true, groupRole: true, character: { select: { name: true } } },
+        include: { faction: true, factionRole: true, character: { select: { name: true } } },
     });
 }
 
-/** True if the caller may remove this member right now — group access plus, for Can Manage Assignments, the rank check. */
+/** True if the caller may remove this member right now — faction access plus, for Can Manage Assignments, the rank check. */
 async function mayRemove(
     interaction: ButtonInteraction,
-    member: { groupId: string; groupRole: { position: number } },
+    member: { factionId: string; factionRole: { position: number } },
 ): Promise<boolean> {
-    const access = await getRemoveAccess(member.groupId, interaction.guildId!, callerFrom(interaction));
-    return !!access && canRemoveAtRank(access, member.groupRole.position);
+    const access = await getRemoveAccess(member.factionId, interaction.guildId!, callerFrom(interaction));
+    return !!access && canRemoveAtRank(access, member.factionRole.position);
 }
 
-// customId: group_removemembers_remove:<memberId>
+// customId: faction_removemembers_remove:<memberId>
 export async function handleRemoveMembersRemove(interaction: ButtonInteraction): Promise<void> {
-    const memberId = interaction.customId.slice('group_removemembers_remove:'.length);
+    const memberId = interaction.customId.slice('faction_removemembers_remove:'.length);
     const guildId  = interaction.guildId!;
 
     const member = await fetchMember(memberId);
-    if (!member || member.group.guildId !== guildId) {
-        await showResult(interaction, 'That character is no longer in this group.', colors.error);
+    if (!member || member.faction.guildId !== guildId) {
+        await showResult(interaction, 'That character is no longer in this faction.', colors.error);
         return;
     }
 
@@ -69,14 +69,14 @@ export async function handleRemoveMembersRemove(interaction: ButtonInteraction):
     } as never);
 }
 
-// customId: group_removemembers_confirm:<memberId>
+// customId: faction_removemembers_confirm:<memberId>
 export async function handleRemoveMembersConfirm(interaction: ButtonInteraction): Promise<void> {
-    const memberId = interaction.customId.slice('group_removemembers_confirm:'.length);
+    const memberId = interaction.customId.slice('faction_removemembers_confirm:'.length);
     const guildId  = interaction.guildId!;
 
     const member = await fetchMember(memberId);
-    if (!member || member.group.guildId !== guildId) {
-        await showResult(interaction, 'That character is no longer in this group.', colors.error);
+    if (!member || member.faction.guildId !== guildId) {
+        await showResult(interaction, 'That character is no longer in this faction.', colors.error);
         return;
     }
 
@@ -85,20 +85,20 @@ export async function handleRemoveMembersConfirm(interaction: ButtonInteraction)
         return;
     }
 
-    const { group, groupRole } = member;
+    const { faction, factionRole } = member;
 
-    await db.groupRoleMember.delete({ where: { id: memberId } });
+    await db.factionRoleMember.delete({ where: { id: memberId } });
 
-    // The owner may have other characters in this group — only drop Discord roles none of them still hold.
+    // The owner may have other characters in this faction — only drop Discord roles none of them still hold.
     await removeUnheldDiscordRoles(
         interaction.guild!, member.userId,
-        [groupRole.discordRoleId, group.discordRoleId],
-        `KARC: ${member.character.name} removed from ${group.name}`,
+        [factionRole.discordRoleId, faction.discordRoleId],
+        `KARC: ${member.character.name} removed from ${faction.name}`,
     );
 
     await showResult(
         interaction,
-        `**${member.character.name}** (owned by <@${member.userId}>) has been removed from **${groupRole.name}** in **${group.name}**.`,
+        `**${member.character.name}** (owned by <@${member.userId}>) has been removed from **${factionRole.name}** in **${faction.name}**.`,
         colors.success,
     );
 }

@@ -1,43 +1,35 @@
 import { ButtonInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { db } from '../../../db/index.js';
-import { buildInfoComponents, buildStatsComponents } from './info.js';
+import { buildInfoComponents, buildStatsComponents, fetchInfoFaction } from './info.js';
 
-export async function handleGroupInfoPage(interaction: ButtonInteraction): Promise<void> {
-    const parts   = interaction.customId.split(':');
-    const groupId = parts[1];
-    const page    = parseInt(parts[2] ?? '0', 10);
+export async function handleFactionInfoPage(interaction: ButtonInteraction): Promise<void> {
+    const parts     = interaction.customId.split(':');
+    const factionId = parts[1];
+    const page      = parseInt(parts[2] ?? '0', 10);
 
-    const group = await db.group.findUnique({
-        where:   { id: groupId },
-        include: {
-            members: {
-                include:  { groupRole: { select: { name: true, position: true } }, character: { select: { name: true } } },
-                orderBy:  [{ groupRole: { position: 'desc' } }, { character: { name: 'asc' } }],
-            },
-        },
-    });
+    const faction = await fetchInfoFaction(factionId);
 
-    if (!group) {
+    if (!faction || faction.guildId !== interaction.guildId) {
         await interaction.update({
             flags:      MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'This group no longer exists.' }] }],
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'This faction no longer exists.' }] }],
         } as never);
         return;
     }
 
-    const components = await buildInfoComponents(interaction.guild!, group, page);
+    const components = await buildInfoComponents(interaction.guild!, faction, page);
     await interaction.update({
         flags:      MessageFlags.IsComponentsV2,
         components,
     } as never);
 }
 
-export async function handleGroupInfoStats(interaction: ButtonInteraction): Promise<void> {
-    const groupId = interaction.customId.split(':')[1];
+export async function handleFactionInfoStats(interaction: ButtonInteraction): Promise<void> {
+    const factionId = interaction.customId.split(':')[1];
 
-    const group = await db.group.findUnique({
-        where:   { id: groupId },
+    const faction = await db.faction.findUnique({
+        where:   { id: factionId },
         include: {
             roles: {
                 orderBy: { position: 'desc' },
@@ -46,24 +38,24 @@ export async function handleGroupInfoStats(interaction: ButtonInteraction): Prom
         },
     });
 
-    if (!group) {
+    if (!faction || faction.guildId !== interaction.guildId) {
         await interaction.update({
             flags:      MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'This group no longer exists.' }] }],
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'This faction no longer exists.' }] }],
         } as never);
         return;
     }
 
-    const components = await buildStatsComponents(interaction.guild!, group);
+    const components = await buildStatsComponents(interaction.guild!, faction);
     await interaction.update({
         flags:      MessageFlags.IsComponentsV2,
         components,
     } as never);
 }
 
-export async function handleGroupInfoDone(interaction: ButtonInteraction): Promise<void> {
+export async function handleFactionInfoDone(interaction: ButtonInteraction): Promise<void> {
     await interaction.update({
         flags:      MessageFlags.IsComponentsV2,
-        components: [{ type: 17, components: [{ type: 10, content: '-# Group info closed.' }] }],
+        components: [{ type: 17, components: [{ type: 10, content: '-# Faction info closed.' }] }],
     } as never);
 }

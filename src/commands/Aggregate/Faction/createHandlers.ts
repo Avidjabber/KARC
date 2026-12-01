@@ -5,8 +5,8 @@ import { extractField } from '../../../core/modalUtils.js';
 import { DEFAULT_GRAPH_THEME, isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
 
-// customId: group_create_modal
-export async function handleGroupCreateModal(interaction: ModalSubmitInteraction): Promise<void> {
+// customId: faction_create_modal
+export async function handleFactionCreateModal(interaction: ModalSubmitInteraction): Promise<void> {
     const rawName     = extractField(interaction, 'name');
     const rawCodeName = extractField(interaction, 'code_name');
     const rawTheme    = extractField(interaction, 'background_theme');
@@ -40,7 +40,7 @@ export async function handleGroupCreateModal(interaction: ModalSubmitInteraction
         return;
     }
 
-    // Find an existing Discord role by name, or create one — this is the group-wide tag
+    // Find an existing Discord role by name, or create one — this is the faction-wide tag
     // applied to every member on top of their specific role tag.
     const guild = interaction.guild!;
     let discordRoleId: string;
@@ -54,22 +54,22 @@ export async function handleGroupCreateModal(interaction: ModalSubmitInteraction
         } else {
             const created = await guild.roles.create({
                 name,
-                reason: `KARC: group tag created for "${name}"`,
+                reason: `KARC: faction tag created for "${name}"`,
             });
             discordRoleId = created.id;
         }
     } catch (err) {
-        console.error('[handleGroupCreateModal] Discord role error:', err);
+        console.error('[handleFactionCreateModal] Discord role error:', err);
         await interaction.reply({
             flags:      MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'Failed to set up the Discord group tag. Make sure the bot has Manage Roles permission.' }] }],
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'Failed to set up the Discord faction tag. Make sure the bot has Manage Roles permission.' }] }],
         } as never);
         return;
     }
 
-    let group;
+    let faction;
     try {
-        group = await db.group.create({
+        faction = await db.faction.create({
             data: { codeName, name, ownerId: userId, guildId, discordRoleId, backgroundTheme },
         });
     } catch (err) {
@@ -77,9 +77,9 @@ export async function handleGroupCreateModal(interaction: ModalSubmitInteraction
 
         const isPrismaUnique = (err as { code?: string }).code === 'P2002';
         const content = isPrismaUnique
-            ? `A group with code name \`${codeName}\` already exists.`
+            ? `A faction with code name \`${codeName}\` already exists in this server.`
             : 'Something went wrong. Please try again.';
-        if (!isPrismaUnique) console.error('[handleGroupCreateModal]', err);
+        if (!isPrismaUnique) console.error('[handleFactionCreateModal]', err);
 
         await interaction.reply({
             flags:      MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
@@ -88,13 +88,13 @@ export async function handleGroupCreateModal(interaction: ModalSubmitInteraction
         return;
     }
 
-    const note = synced ? '\n-# An existing Discord role with this name was found and linked as the group tag.' : '';
+    const note = synced ? '\n-# An existing Discord role with this name was found and linked as the faction tag.' : '';
     await interaction.reply({
         flags:      MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
         components: [{
             type:         17,
             accent_color: colors.success,
-            components:   [{ type: 10, content: `## Group Created\n**${group.name}** (\`${group.codeName}\`) has been created.${note}` }],
+            components:   [{ type: 10, content: `## Faction Created\n**${faction.name}** (\`${faction.codeName}\`) has been created.${note}` }],
         }],
     } as never);
 }

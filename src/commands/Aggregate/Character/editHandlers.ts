@@ -3,8 +3,10 @@ import { colors } from '../../../core/colors.js';
 import { validateDisplayName, validateBio, FILTER_MESSAGES } from '../../../core/contentFilter.js';
 import { extractField } from '../../../core/modalUtils.js';
 import { db } from '../../../db/index.js';
+import { ADMIN_ONLY, buildEditPickList, canEditCharactersOf, fetchCharactersForEdit } from './edit.js';
 import { syncCharacterLookupTags } from './lookupTagSync.js';
 import { buildEditNameModal, buildEditBioModal } from './editPanel.js';
+import { MAX_CHARACTERS_PER_USER } from '../../../core/config.js';
 import { clearSession, loadAuthorizedCharacter, loadAuthorizedSession, renderPanel, startEditSession } from './editShared.js';
 
 function buildErrorWithBack(content: string, sessionId: string): unknown[] {
@@ -18,9 +20,25 @@ function buildErrorWithBack(content: string, sessionId: string): unknown[] {
     }];
 }
 
-// customId: character_edit_select  (characterId from values[0]) — picking which of several existing characters to edit
-export async function handleCharacterEditSelect(interaction: StringSelectMenuInteraction): Promise<void> {
-    const characterId = interaction.values[0];
+// customId: character_edit_page:<targetUserId>:<page>
+export async function handleCharacterEditPage(interaction: ButtonInteraction): Promise<void> {
+    const [, targetUserId, pageStr] = interaction.customId.split(':');
+
+    if (!canEditCharactersOf(interaction, targetUserId)) {
+        await interaction.update({ flags: MessageFlags.IsComponentsV2, components: ADMIN_ONLY } as never);
+        return;
+    }
+
+    const characters = await fetchCharactersForEdit(interaction.guildId!, targetUserId);
+    await interaction.update({
+        flags:      MessageFlags.IsComponentsV2,
+        components: buildEditPickList(characters, targetUserId, targetUserId === interaction.user.id, parseInt(pageStr ?? '0', 10)),
+    } as never);
+}
+
+// customId: character_edit_pick:<characterId> — picking which of several existing characters to edit
+export async function handleCharacterEditPick(interaction: ButtonInteraction): Promise<void> {
+    const characterId = interaction.customId.slice('character_edit_pick:'.length);
 
     const character = await loadAuthorizedCharacter(interaction, characterId);
     if (!character) return;
@@ -68,6 +86,18 @@ export async function handleEditPanelDone(interaction: ButtonInteraction): Promi
             components: buildErrorWithBack('You must set a **Name** before saving.', sessionId),
         } as never);
         return;
+    }
+
+    // Re-checked here as well as in /character create, in case several create panels were open at once.
+    if (session.mode === 'create') {
+        const count = await db.character.count({ where: { guildId: session.guildId, userId: session.userId } });
+        if (count >= MAX_CHARACTERS_PER_USER) {
+            await interaction.update({
+                flags:      MessageFlags.IsComponentsV2,
+                components: buildErrorWithBack(`You already have the maximum of ${MAX_CHARACTERS_PER_USER} characters in this server.`, sessionId),
+            } as never);
+            return;
+        }
     }
 
     try {

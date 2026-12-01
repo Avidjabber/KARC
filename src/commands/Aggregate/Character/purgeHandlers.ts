@@ -39,10 +39,10 @@ export async function handlePurgeDelete(interaction: ButtonInteraction): Promise
     const character = await db.character.findUnique({
         where:   { id: characterId },
         include: {
-            memberships: {
+            factionMemberships: {
                 include: {
-                    group:     { select: { name: true } },
-                    groupRole: { select: { name: true } },
+                    faction:     { select: { name: true } },
+                    factionRole: { select: { name: true } },
                 },
             },
         },
@@ -78,12 +78,8 @@ export async function handlePurgeConfirm(interaction: ButtonInteraction): Promis
         include: {
             career:    { select: { id: true, value: true } },
             residence: { select: { id: true, value: true } },
-            memberships: {
-                include: {
-                    group:     true,
-                    groupRole: true,
-                },
-            },
+            factionMemberships: { include: { faction: true, factionRole: true } },
+            businessEmployment: { include: { business: true, businessRole: true } },
         },
     });
 
@@ -92,13 +88,16 @@ export async function handlePurgeConfirm(interaction: ButtonInteraction): Promis
         return;
     }
 
-    // Cascades to GroupRoleMember rows for this character.
+    // Cascades to this character's faction memberships and business jobs.
     await db.character.delete({ where: { id: characterId } });
 
-    // The owner may have other characters in the same groups/roles — only drop Discord roles none of them still hold.
+    // The owner may have other characters in the same groups/ranks — only drop Discord roles none of them still hold.
     await removeUnheldDiscordRoles(
         guild, character.userId,
-        character.memberships.flatMap(m => [m.groupRole.discordRoleId, m.group.discordRoleId]),
+        [
+            ...character.factionMemberships.flatMap(m => [m.factionRole.discordRoleId, m.faction.discordRoleId]),
+            ...character.businessEmployment.flatMap(e => [e.businessRole.discordRoleId, e.business.discordRoleId]),
+        ],
         `KARC: character ${character.name} purged by an administrator`,
     );
 
@@ -113,9 +112,8 @@ export async function handlePurgeConfirm(interaction: ButtonInteraction): Promis
         console.error('[character purge confirm] lookup tag sync failed:', err);
     }
 
-    const groupsNote = character.memberships.length > 0
-        ? `\n-# Removed from: ${character.memberships.map(m => `**${m.group.name}**`).join(', ')}.`
-        : '';
+    const groupNames = [...character.factionMemberships.map(m => m.faction.name), ...character.businessEmployment.map(e => e.business.name)];
+    const groupsNote = groupNames.length > 0 ? `\n-# Removed from: ${groupNames.map(n => `**${n}**`).join(', ')}.` : '';
     await showResult(interaction, `**${character.name}** (owned by <@${character.userId}>) has been deleted.${groupsNote}`, colors.success);
 }
 

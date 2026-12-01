@@ -5,7 +5,7 @@ import { isServerAdmin } from '../../../core/permissions.js';
 import { db } from '../../../db/index.js';
 import { buildEditPanelComponents } from './editPanel.js';
 
-export type PanelInteraction = ButtonInteraction | StringSelectMenuInteraction | ModalMessageModalSubmitInteraction;
+export type PanelInteraction =ButtonInteraction | StringSelectMenuInteraction | ModalMessageModalSubmitInteraction;
 
 export type CharacterWithLookups = {
     id:      string;

@@ -2,18 +2,18 @@ import { ButtonInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { db } from '../../../db/index.js';
 
-function parseCustomId(customId: string): { groupId: string; ownerId: string; targetUserId: string } | null {
+function parseCustomId(customId: string): { factionId: string; ownerId: string; targetUserId: string } | null {
     const parts = customId.split(':');
     if (parts.length !== 4) return null;
-    const [, groupId, ownerId, targetUserId] = parts;
-    if (!groupId || !ownerId || !targetUserId) return null;
-    return { groupId, ownerId, targetUserId };
+    const [, factionId, ownerId, targetUserId] = parts;
+    if (!factionId || !ownerId || !targetUserId) return null;
+    return { factionId, ownerId, targetUserId };
 }
 
-export async function handleGroupTransferAccept(interaction: ButtonInteraction): Promise<void> {
+export async function handleFactionTransferAccept(interaction: ButtonInteraction): Promise<void> {
     const parsed = parseCustomId(interaction.customId);
     if (!parsed) return;
-    const { groupId, ownerId, targetUserId } = parsed;
+    const { factionId, ownerId, targetUserId } = parsed;
 
     if (interaction.user.id !== targetUserId) {
         await interaction.reply({
@@ -23,17 +23,17 @@ export async function handleGroupTransferAccept(interaction: ButtonInteraction):
         return;
     }
 
-    const group = await db.group.findUnique({ where: { id: groupId } });
+    const faction = await db.faction.findUnique({ where: { id: factionId } });
 
-    if (!group) {
+    if (!faction) {
         await interaction.update({
             flags:      MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'This group no longer exists.' }] }],
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'This faction no longer exists.' }] }],
         } as never);
         return;
     }
 
-    if (group.ownerId !== ownerId) {
+    if (faction.ownerId !== ownerId) {
         await interaction.update({
             flags:      MessageFlags.IsComponentsV2,
             components: [{ type: 17, components: [{ type: 10, content: '*This transfer request is no longer valid.*' }] }],
@@ -41,8 +41,8 @@ export async function handleGroupTransferAccept(interaction: ButtonInteraction):
         return;
     }
 
-    await db.group.update({
-        where: { id: groupId },
+    await db.faction.update({
+        where: { id: factionId },
         data:  { ownerId: targetUserId },
     });
 
@@ -51,15 +51,15 @@ export async function handleGroupTransferAccept(interaction: ButtonInteraction):
         components: [{
             type:         17,
             accent_color: colors.success,
-            components:   [{ type: 10, content: `## Ownership Transferred\n<@${targetUserId}> has accepted ownership of **${group.name}** (\`${group.codeName}\`).` }],
+            components:   [{ type: 10, content: `## Ownership Transferred\n<@${targetUserId}> has accepted ownership of **${faction.name}** (\`${faction.codeName}\`).` }],
         }],
     } as never);
 }
 
-export async function handleGroupTransferReject(interaction: ButtonInteraction): Promise<void> {
+export async function handleFactionTransferReject(interaction: ButtonInteraction): Promise<void> {
     const parsed = parseCustomId(interaction.customId);
     if (!parsed) return;
-    const { groupId, ownerId, targetUserId } = parsed;
+    const { factionId, ownerId, targetUserId } = parsed;
 
     if (interaction.user.id !== targetUserId) {
         await interaction.reply({
@@ -69,8 +69,8 @@ export async function handleGroupTransferReject(interaction: ButtonInteraction):
         return;
     }
 
-    const group = await db.group.findUnique({ where: { id: groupId } });
-    const name  = group ? `**${group.name}** (\`${group.codeName}\`)` : 'the group';
+    const faction = await db.faction.findUnique({ where: { id: factionId } });
+    const name  = faction ? `**${faction.name}** (\`${faction.codeName}\`)` : 'the faction';
 
     await interaction.update({
         flags:      MessageFlags.IsComponentsV2,

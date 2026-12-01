@@ -1,5 +1,6 @@
 import { ChatInputCommandInteraction, Guild, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
+import { buildPagedPanel } from '../../../core/pagination.js';
 import { fetchOwnerLabels } from '../../../core/memberDisplay.js';
 import { isServerAdmin } from '../../../core/permissions.js';
 import { db } from '../../../db/index.js';
@@ -9,7 +10,7 @@ const PAGE_SIZE = 10;
 const ENTRY_MAX_LENGTH = 360;
 
 function buildEntryText(header: string, roleLines: string[]): string {
-    if (roleLines.length === 0) return `${header}\n-# *No groups*`;
+    if (roleLines.length === 0) return `${header}\n-# *No factions*`;
 
     const shown: string[] = [];
     for (let i = 0; i < roleLines.length; i++) {
@@ -36,12 +37,12 @@ export async function buildPurgeListComponents(guild: Guild, page: number, notic
         skip:    safePage * PAGE_SIZE,
         take:    PAGE_SIZE,
         include: {
-            memberships: {
+            factionMemberships: {
                 include: {
-                    group:     { select: { name: true } },
-                    groupRole: { select: { name: true, position: true } },
+                    faction:     { select: { name: true } },
+                    factionRole: { select: { name: true, position: true } },
                 },
-                orderBy: { group: { name: 'asc' } },
+                orderBy: { faction: { name: 'asc' } },
             },
         },
     });
@@ -58,7 +59,7 @@ export async function buildPurgeListComponents(guild: Guild, page: number, notic
         inner.push({ type: 10, content: '*No characters in this server.*' });
     } else {
         for (const c of characters) {
-            const roleLines = c.memberships.map(m => `• **${m.groupRole.name}** (Rank ${m.groupRole.position}) in **${m.group.name}**`);
+            const roleLines = c.factionMemberships.map(m => `• **${m.factionRole.name}** (Rank ${m.factionRole.position}) in **${m.faction.name}**`);
             inner.push({
                 type:       9,
                 components: [{ type: 10, content: buildEntryText(`### ${c.name}\n${ownerLabels.get(c.userId)}`, roleLines) }],
@@ -67,26 +68,16 @@ export async function buildPurgeListComponents(guild: Guild, page: number, notic
         }
     }
 
-    const components: unknown[] = [{ type: 17, components: inner }];
-
-    if (totalPages > 1) {
-        components.push({
-            type:       1,
-            components: [
-                { type: 2, style: 2, label: '◀', custom_id: `character_purge_page:${safePage - 1}`, disabled: safePage === 0 },
-                { type: 2, style: 2, label: '▶', custom_id: `character_purge_page:${safePage + 1}`, disabled: safePage === totalPages - 1 },
-            ],
-        });
-    }
+    const components = buildPagedPanel(inner, safePage, totalPages, p => `character_purge_page:${p}`);
 
     return components;
 }
 
 export function buildPurgeConfirmation(
-    character: { id: string; name: string; userId: string; memberships: Array<{ group: { name: string }; groupRole: { name: string } }> },
+    character: { id: string; name: string; userId: string; factionMemberships: Array<{ faction: { name: string }; factionRole: { name: string } }> },
 ): object {
-    const warning = character.memberships.length > 0
-        ? `\n-# This will also remove them from: ${character.memberships.map(m => `**${m.groupRole.name}** in **${m.group.name}**`).join(', ')} (Discord roles included, where the owner is still a server member).`
+    const warning = character.factionMemberships.length > 0
+        ? `\n-# This will also remove them from: ${character.factionMemberships.map(m => `**${m.factionRole.name}** in **${m.faction.name}**`).join(', ')} (Discord roles included, where the owner is still a server member).`
         : '';
 
     return {

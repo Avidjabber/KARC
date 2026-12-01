@@ -1,5 +1,6 @@
 import { ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
+import { buildPickList } from '../../../core/pagination.js';
 import { db } from '../../../db/index.js';
 
 export type CharacterForCard = {
@@ -8,9 +9,13 @@ export type CharacterForCard = {
     userId:  string;
     career:    { value: string } | null;
     residence: { value: string } | null;
-    memberships: Array<{
-        group:     { name: string };
-        groupRole: { name: string; subName: string | null };
+    factionMemberships: Array<{
+        faction:     { name: string };
+        factionRole: { name: string; subName: string | null };
+    }>;
+    businessEmployment: Array<{
+        business:     { name: string };
+        businessRole: { name: string; subName: string | null };
     }>;
 };
 
@@ -19,9 +24,12 @@ export function buildInfoCardComponents(character: CharacterForCard): unknown[] 
     const residenceText = character.residence ? character.residence.value : 'None';
     const bioText       = character.bio ? character.bio : '*No bio set.*';
 
-    const membershipLines = character.memberships.length > 0
-        ? character.memberships.map(m => `**${m.group.name}**: ${m.groupRole.name}${m.groupRole.subName ? ` - *${m.groupRole.subName}*` : ''}`)
-        : ['*Not currently in any groups.*'];
+    const rankLine = (group: string, rank: { name: string; subName: string | null }) => `**${group}**: ${rank.name}${rank.subName ? ` - *${rank.subName}*` : ''}`;
+    const membershipLines = [
+        ...character.factionMemberships.map(m => rankLine(m.faction.name, m.factionRole)),
+        ...character.businessEmployment.map(e => rankLine(e.business.name, e.businessRole)),
+    ];
+    if (membershipLines.length === 0) membershipLines.push('*Not currently in any factions or businesses.*');
 
     return [{
         type:       17,
@@ -38,27 +46,48 @@ export function buildInfoCardComponents(character: CharacterForCard): unknown[] 
     }];
 }
 
-const characterInclude = {
+export const characterInclude = {
     career:    { select: { value: true } },
     residence: { select: { value: true } },
-    memberships: {
+    factionMemberships: {
         include: {
-            group:     { select: { name: true } },
-            groupRole: { select: { name: true, subName: true } },
+            faction:     { select: { name: true } },
+            factionRole: { select: { name: true, subName: true } },
+        },
+    },
+    businessEmployment: {
+        include: {
+            business:     { select: { name: true } },
+            businessRole: { select: { name: true, subName: true } },
         },
     },
 } as const;
 
-export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    const guildId    = interaction.guildId!;
-    const targetUser = interaction.options.getUser('user') ?? interaction.user;
-    const isSelf     = targetUser.id === interaction.user.id;
-
-    const characters = await db.character.findMany({
-        where:   { guildId, userId: targetUser.id },
+export function fetchCharactersForInfo(guildId: string, userId: string) {
+    return db.character.findMany({
+        where:   { guildId, userId },
         orderBy: { name: 'asc' },
         include: characterInclude,
     });
+}
+
+export function buildInfoPickList(characters: Array<{ id: string; name: string; career: { value: string } | null }>, targetUserId: string, isSelf: boolean, page: number): unknown[] {
+    return buildPickList({
+        header: isSelf ? '## Your Characters\n-# Choose a character to view.' : `## Characters\n-# Choose one of <@${targetUserId}>'s characters to view.`,
+        items:  characters.map(c => ({
+            text:     c.career ? `### ${c.name}\n-# ${c.career.value}` : `### ${c.name}`,
+            customId: `character_info_pick:${c.id}`,
+            label:    'View',
+        })),
+        page,
+        pageId: p => `character_info_page:${targetUserId}:${p}`,
+    });
+}
+
+export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
+    const targetUser = interaction.options.getUser('user') ?? interaction.user;
+    const isSelf     = targetUser.id === interaction.user.id;
+    const characters = await fetchCharactersForInfo(interaction.guildId!, targetUser.id);
 
     if (characters.length === 0) {
         const content = isSelf
@@ -71,33 +100,8 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         return;
     }
 
-    if (characters.length === 1) {
-        await interaction.editReply({
-            flags:      MessageFlags.IsComponentsV2,
-            components: buildInfoCardComponents(characters[0]),
-        } as never);
-        return;
-    }
-
-    const options = characters.map(c => ({
-        label:       c.name,
-        value:       c.id,
-        description: c.career ? c.career.value : undefined,
-    }));
-
     await interaction.editReply({
         flags:      MessageFlags.IsComponentsV2,
-        components: [{
-            type:       17,
-            components: [
-                { type: 10, content: isSelf ? 'Select a character to view:' : `Select one of ${targetUser}'s characters to view:` },
-                { type: 1,  components: [{
-                    type:        3,
-                    custom_id:   'character_info_select',
-                    placeholder: 'Select a character',
-                    options,
-                }]},
-            ],
-        }],
+        components: characters.length === 1 ? buildInfoCardComponents(characters[0]) : buildInfoPickList(characters, targetUser.id, isSelf, 0),
     } as never);
 }

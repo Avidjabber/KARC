@@ -1,25 +1,29 @@
-import { MessageFlags, StringSelectMenuInteraction } from 'discord.js';
+import { ButtonInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { db } from '../../../db/index.js';
-import { buildInfoCardComponents } from './info.js';
+import { buildInfoCardComponents, buildInfoPickList, characterInclude, fetchCharactersForInfo } from './info.js';
 
-// customId: character_info_select  (characterId from values[0])
-export async function handleCharacterInfoSelect(interaction: StringSelectMenuInteraction): Promise<void> {
-    const characterId = interaction.values[0];
+// customId: character_info_page:<targetUserId>:<page>
+export async function handleCharacterInfoPage(interaction: ButtonInteraction): Promise<void> {
+    const [, targetUserId, pageStr] = interaction.customId.split(':');
+    const characters = await fetchCharactersForInfo(interaction.guildId!, targetUserId);
+
+    await interaction.update({
+        flags:      MessageFlags.IsComponentsV2,
+        components: characters.length === 0
+            ? [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'That member no longer has any characters in this server.' }] }]
+            : buildInfoPickList(characters, targetUserId, targetUserId === interaction.user.id, parseInt(pageStr ?? '0', 10)),
+    } as never);
+}
+
+// customId: character_info_pick:<characterId>
+export async function handleCharacterInfoPick(interaction: ButtonInteraction): Promise<void> {
+    const characterId = interaction.customId.slice('character_info_pick:'.length);
     const guildId      = interaction.guildId!;
 
     const character = await db.character.findUnique({
         where:   { id: characterId },
-        include: {
-            career:    { select: { value: true } },
-            residence: { select: { value: true } },
-            memberships: {
-                include: {
-                    group:     { select: { name: true } },
-                    groupRole: { select: { name: true, subName: true } },
-                },
-            },
-        },
+        include: characterInclude,
     });
 
     if (!character || character.guildId !== guildId) {

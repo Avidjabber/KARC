@@ -1,22 +1,36 @@
-import { ButtonInteraction, MessageFlags, StringSelectMenuInteraction } from 'discord.js';
+import { ButtonInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
+import { removeUnheldDiscordRoles } from '../../../core/discordRoleCleanup.js';
 import { db } from '../../../db/index.js';
-import { buildDeleteConfirmation } from './delete.js';
+import { buildDeleteConfirmation, buildDeletePickList, fetchDeletableCharacters } from './delete.js';
 import { syncCharacterLookupTags } from './lookupTagSync.js';
 
-// customId: character_delete_select
-export async function handleCharacterDeleteSelect(interaction: StringSelectMenuInteraction): Promise<void> {
-    const characterId = interaction.values[0];
+// customId: character_delete_page:<page>
+export async function handleCharacterDeletePage(interaction: ButtonInteraction): Promise<void> {
+    const page       = parseInt(interaction.customId.split(':')[1] ?? '0', 10);
+    const characters = await fetchDeletableCharacters(interaction.guildId!, interaction.user.id);
+
+    await interaction.update({
+        flags:      MessageFlags.IsComponentsV2,
+        components: characters.length === 0
+            ? [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: 'You do not have any characters in this server.' }] }]
+            : buildDeletePickList(characters, page),
+    } as never);
+}
+
+// customId: character_delete_pick:<characterId>
+export async function handleCharacterDeletePick(interaction: ButtonInteraction): Promise<void> {
+    const characterId = interaction.customId.slice('character_delete_pick:'.length);
     const userId      = interaction.user.id;
     const guildId     = interaction.guildId!;
 
     const character = await db.character.findUnique({
         where:   { id: characterId },
         include: {
-            memberships: {
+            factionMemberships: {
                 include: {
-                    group:     { select: { name: true } },
-                    groupRole: { select: { name: true } },
+                    faction:     { select: { name: true } },
+                    factionRole: { select: { name: true } },
                 },
             },
         },
@@ -47,12 +61,8 @@ export async function handleCharacterDeleteConfirm(interaction: ButtonInteractio
         include: {
             career:    { select: { id: true, value: true } },
             residence: { select: { id: true, value: true } },
-            memberships: {
-                include: {
-                    group:     true,
-                    groupRole: true,
-                },
-            },
+            factionMemberships: { include: { faction: true, factionRole: true } },
+            businessEmployment: { include: { business: true, businessRole: true } },
         },
     });
 
@@ -64,33 +74,18 @@ export async function handleCharacterDeleteConfirm(interaction: ButtonInteractio
         return;
     }
 
-    if (character.memberships.length > 0) {
-        const discordMember = await interaction.guild!.members.fetch(character.userId).catch(() => null);
-        if (discordMember) {
-            for (const membership of character.memberships) {
-                try {
-                    if (membership.groupRole.discordRoleId) {
-                        await discordMember.roles.remove(
-                            membership.groupRole.discordRoleId,
-                            `KARC: character ${character.name} deleted`,
-                        );
-                    }
-                    // A member holds at most one role per group, so losing this role means leaving the group entirely.
-                    if (membership.group.discordRoleId) {
-                        await discordMember.roles.remove(
-                            membership.group.discordRoleId,
-                            `KARC: character ${character.name} deleted`,
-                        );
-                    }
-                } catch (err) {
-                    console.error('[character delete confirm] Discord role remove failed:', err);
-                }
-            }
-        }
-    }
-
-    // Cascades to GroupRoleMember rows for this character.
+    // Cascades to this character's faction memberships and business jobs.
     await db.character.delete({ where: { id: characterId } });
+
+    // Drop the rank and group Discord roles it held — except any another of the owner's characters still holds.
+    await removeUnheldDiscordRoles(
+        interaction.guild!, character.userId,
+        [
+            ...character.factionMemberships.flatMap(m => [m.factionRole.discordRoleId, m.faction.discordRoleId]),
+            ...character.businessEmployment.flatMap(e => [e.businessRole.discordRoleId, e.business.discordRoleId]),
+        ],
+        `KARC: character ${character.name} deleted`,
+    );
 
     // Best-effort — drop Career/Residence tags no other character of theirs still carries.
     try {

@@ -17,7 +17,7 @@ type RoleSeed = {
     position:              number;
     subName:               string;
     color:                 string;
-    canManageGroup?:       boolean;
+    canManageFaction?:       boolean;
     canManageAssignments?: boolean;
 };
 
@@ -29,17 +29,17 @@ const ROLES: RoleSeed[] = [
     { name: 'Warrior Adept',         position: 3, subName: "Jrantith Kha'jay Rakiit", color: '#9FC1EE' },
     { name: 'Lunar Guard',           position: 4, subName: "Kha'jay Rasiniit",        color: '#6FA0E0' },
     { name: 'Moon Monk',             position: 4, subName: "Kha'jay Rakiit",          color: '#6FA0E0' },
-    { name: 'Lead Moon Monk',        position: 5, subName: "T'harith Kha'jay Siniit", color: '#4C82D6', canManageGroup: true, canManageAssignments: true },
+    { name: 'Lead Moon Monk',        position: 5, subName: "T'harith Kha'jay Siniit", color: '#4C82D6', canManageFaction: true, canManageAssignments: true },
     // Priest path — teal growing more intense (not darker) with rank
     { name: 'Disciple',              position: 3, subName: 'Deliit',                  color: '#8FE0D8' },
     { name: 'Moon Priest/Priestess', position: 4, subName: "Kha'jay Siniit",          color: '#5CC9BE' },
-    { name: 'High Priest/Priestess', position: 5, subName: "Kha'jay Ali Siniit",      color: '#33AFA2', canManageGroup: true, canManageAssignments: true },
+    { name: 'High Priest/Priestess', position: 5, subName: "Kha'jay Ali Siniit",      color: '#33AFA2', canManageFaction: true, canManageAssignments: true },
     // Scribe path — purple growing more intense (not darker) with rank
     { name: 'Lunar Scribe',          position: 3, subName: 'Jabo Durrarriit',         color: '#C79FEE' },
     { name: 'Lunar Archivist',       position: 4, subName: "Kha'jay Durrarriit",      color: '#A96FE0' },
-    { name: 'Moon Keeper',           position: 5, subName: "T'harith Kha'jay Durrarriit", color: '#8B4CD6', canManageGroup: true, canManageAssignments: true },
+    { name: 'Moon Keeper',           position: 5, subName: "T'harith Kha'jay Durrarriit", color: '#8B4CD6', canManageFaction: true, canManageAssignments: true },
     // Leadership — moonlit gold
-    { name: 'Moon Bishop',           position: 7, subName: "Tarmo Kha'jay",           color: '#E8C84A', canManageGroup: true, canManageAssignments: true },
+    { name: 'Moon Bishop',           position: 7, subName: "Tarmo Kha'jay",           color: '#E8C84A', canManageFaction: true, canManageAssignments: true },
 ];
 
 const EDGES: [string, string][] = [
@@ -69,12 +69,12 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     const guildId = interaction.guildId!;
     const lines:  string[] = [];
 
-    const group = await db.group.upsert({
-        where:  { codeName: 'p2_lunar_clergy' },
-        update: { name: 'Lunar Clergy', ownerId: ALLOWED_USER_ID, guildId },
+    const faction = await db.faction.upsert({
+        where:  { guildId_codeName: { guildId, codeName: 'p2_lunar_clergy' } },
+        update: { name: 'Lunar Clergy', ownerId: ALLOWED_USER_ID },
         create: { codeName: 'p2_lunar_clergy', name: 'Lunar Clergy', ownerId: ALLOWED_USER_ID, guildId },
     });
-    lines.push(`Group: **${group.name}** (\`${group.codeName}\`)`);
+    lines.push(`Faction: **${faction.name}** (\`${faction.codeName}\`)`);
 
     // Fetch the guild's existing Discord roles once
     const guild           = interaction.guild!;
@@ -92,7 +92,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
             discordRole = await guild.roles.create({
                 name:   r.name,
                 color:  targetColor,
-                reason: 'seeddata — Lunar Clergy group role',
+                reason: 'seeddata — Lunar Clergy faction role',
             });
             discordCreated++;
         } else {
@@ -106,24 +106,24 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
             }
         }
 
-        const role = await db.groupRole.upsert({
-            where:  { groupId_name: { groupId: group.id, name: r.name } },
+        const role = await db.factionRole.upsert({
+            where:  { factionId_name: { factionId: faction.id, name: r.name } },
             update: {
                 position:             r.position,
                 subName:              r.subName,
                 color:                r.color,
                 discordRoleId:        discordRole.id,
-                canManageGroup:       r.canManageGroup       ?? false,
+                canManageFaction:       r.canManageFaction       ?? false,
                 canManageAssignments: r.canManageAssignments ?? false,
             },
             create: {
-                groupId:              group.id,
+                factionId:              faction.id,
                 name:                 r.name,
                 position:             r.position,
                 subName:              r.subName,
                 color:                r.color,
                 discordRoleId:        discordRole.id,
-                canManageGroup:       r.canManageGroup       ?? false,
+                canManageFaction:       r.canManageFaction       ?? false,
                 canManageAssignments: r.canManageAssignments ?? false,
             },
         });
@@ -136,7 +136,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         const fromId = roleIdMap.get(from);
         const toId   = roleIdMap.get(to);
         if (!fromId || !toId) continue;
-        await db.groupRoleProgression.upsert({
+        await db.factionRoleProgression.upsert({
             where:  { fromRoleId_toRoleId: { fromRoleId: fromId, toRoleId: toId } },
             update: {},
             create: { fromRoleId: fromId, toRoleId: toId },

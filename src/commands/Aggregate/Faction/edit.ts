@@ -2,36 +2,36 @@ import { DEFAULT_GRAPH_THEME, GRAPH_THEME_OPTIONS, isGraphTheme } from '../../..
 import { isServerAdmin } from '../../../core/permissions.js';
 import { db } from '../../../db/index.js';
 
-type EditableGroup = { id: string; name: string; codeName: string; backgroundTheme: string };
+type EditableFaction = { id: string; name: string; codeName: string; backgroundTheme: string };
 
-/** Server admins, the owner, and members holding a Can Manage Group role may edit a group's settings. */
-export async function canEditGroup(
-    group:       { id: string; ownerId: string },
+/** Server admins, the owner, and members holding a Can Manage Faction role may edit a faction's settings. */
+export async function canEditFaction(
+    faction:       { id: string; ownerId: string },
     interaction: Parameters<typeof isServerAdmin>[0] & { user: { id: string } },
 ): Promise<boolean> {
-    if (isServerAdmin(interaction) || group.ownerId === interaction.user.id) return true;
-    const manager = await db.groupRoleMember.findFirst({
-        where: { groupId: group.id, userId: interaction.user.id, groupRole: { canManageGroup: true } },
+    if (isServerAdmin(interaction) || faction.ownerId === interaction.user.id) return true;
+    const manager = await db.factionRoleMember.findFirst({
+        where: { factionId: faction.id, userId: interaction.user.id, factionRole: { canManageFaction: true } },
     });
     return !!manager;
 }
 
-export function buildGroupEditModal(group: EditableGroup): object {
-    const current = isGraphTheme(group.backgroundTheme) ? group.backgroundTheme : DEFAULT_GRAPH_THEME;
+export function buildFactionEditModal(faction: EditableFaction): object {
+    const current = isGraphTheme(faction.backgroundTheme) ? faction.backgroundTheme : DEFAULT_GRAPH_THEME;
     return {
-        title:      'Edit Group',
-        custom_id:  `group_edit_modal:${group.id}`,
+        title:      'Edit Faction',
+        custom_id:  `faction_edit_modal:${faction.id}`,
         components: [
             {
                 type:      18,
                 label:     'Display Name',
-                component: { type: 4, custom_id: 'name', style: 1, max_length: 200, required: true, value: group.name },
+                component: { type: 4, custom_id: 'name', style: 1, max_length: 200, required: true, value: faction.name },
             },
             {
                 type:        18,
                 label:       'Code Name',
-                description: 'Lowercase letters, numbers, and underscores only — must be globally unique',
-                component:   { type: 4, custom_id: 'code_name', style: 1, max_length: 200, required: true, value: group.codeName },
+                description: 'Lowercase letters, numbers, and underscores only — must be unique in this server',
+                component:   { type: 4, custom_id: 'code_name', style: 1, max_length: 200, required: true, value: faction.codeName },
             },
             {
                 type:        18,

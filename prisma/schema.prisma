@@ -9,62 +9,65 @@ datasource db {
 
 // ── Add models below ──────────────────────────────────────────────────────────
 
-model Group {
-  id              String            @id @default(cuid())
-  codeName        String            @unique
+model Faction {
+  id              String              @id @default(cuid())
+  codeName        String
   name            String
   ownerId         String
   guildId         String
   discordRoleId   String?
-  backgroundTheme String            @default("moon")
-  roles           GroupRole[]
-  members         GroupRoleMember[]
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  backgroundTheme String              @default("moon")
+  roles           FactionRole[]
+  members         FactionRoleMember[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@unique([guildId, codeName])
 }
 
-model GroupRole {
-  id                   String                 @id @default(cuid())
-  groupId              String
-  group                Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+model FactionRole {
+  id                   String                   @id @default(cuid())
+  factionId            String
+  faction              Faction                  @relation(fields: [factionId], references: [id], onDelete: Cascade)
   discordRoleId        String?
   color                String?
   name                 String
   subName              String?
   position             Int
-  canManageAssignments Boolean                @default(false)
-  canManageGroup       Boolean                @default(false)
-  members              GroupRoleMember[]
-  progressionsFrom     GroupRoleProgression[] @relation("ProgressionFrom")
-  progressionsTo       GroupRoleProgression[] @relation("ProgressionTo")
-  createdAt            DateTime               @default(now())
-  updatedAt            DateTime               @updatedAt
+  canManageAssignments Boolean                  @default(false)
+  canManageFaction     Boolean                  @default(false)
+  members              FactionRoleMember[]
+  progressionsFrom     FactionRoleProgression[] @relation("ProgressionFrom")
+  progressionsTo       FactionRoleProgression[] @relation("ProgressionTo")
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
 
-  @@unique([groupId, name])
+  @@unique([factionId, name])
 }
 
-model GroupRoleProgression {
+model FactionRoleProgression {
   fromRoleId String
-  fromRole   GroupRole @relation("ProgressionFrom", fields: [fromRoleId], references: [id], onDelete: Cascade)
+  fromRole   FactionRole @relation("ProgressionFrom", fields: [fromRoleId], references: [id], onDelete: Cascade)
   toRoleId   String
-  toRole     GroupRole @relation("ProgressionTo", fields: [toRoleId], references: [id], onDelete: Cascade)
+  toRole     FactionRole @relation("ProgressionTo", fields: [toRoleId], references: [id], onDelete: Cascade)
 
   @@id([fromRoleId, toRoleId])
 }
 
 model Character {
-  id          String            @id @default(cuid())
-  guildId     String
-  userId      String
-  name        String
-  bio         String?
-  residenceId String?
-  residence   Residence?        @relation(fields: [residenceId], references: [id], onDelete: SetNull)
-  careerId    String?
-  career      Career?           @relation(fields: [careerId], references: [id], onDelete: SetNull)
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  memberships GroupRoleMember[]
+  id                 String              @id @default(cuid())
+  guildId            String
+  userId             String
+  name               String
+  bio                String?
+  residenceId        String?
+  residence          Residence?          @relation(fields: [residenceId], references: [id], onDelete: SetNull)
+  careerId           String?
+  career             Career?             @relation(fields: [careerId], references: [id], onDelete: SetNull)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  factionMemberships FactionRoleMember[]
+  businessEmployment BusinessEmployee[]
 
   @@unique([guildId, userId, name])
 }
@@ -107,16 +110,75 @@ model CareerRole {
   @@unique([guildId, careerId])
 }
 
-model GroupRoleMember {
-  id          String    @id @default(cuid())
-  groupId     String
-  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  groupRoleId String
-  groupRole   GroupRole @relation(fields: [groupRoleId], references: [id], onDelete: Cascade)
-  characterId String
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  userId      String
-  assignedAt  DateTime  @default(now())
+model FactionRoleMember {
+  id            String      @id @default(cuid())
+  factionId     String
+  faction       Faction     @relation(fields: [factionId], references: [id], onDelete: Cascade)
+  factionRoleId String
+  factionRole   FactionRole @relation(fields: [factionRoleId], references: [id], onDelete: Cascade)
+  characterId   String
+  character     Character   @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  userId        String
+  assignedAt    DateTime    @default(now())
 
-  @@unique([groupId, characterId])
+  @@unique([factionId, characterId])
+}
+
+model Business {
+  id            String             @id @default(cuid())
+  codeName      String
+  name          String
+  ownerId       String
+  guildId       String
+  discordRoleId String?
+  isOpen        Boolean            @default(false)
+  roles         BusinessRole[]
+  employees     BusinessEmployee[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([guildId, codeName])
+}
+
+model BusinessRole {
+  id                 String                    @id @default(cuid())
+  businessId         String
+  business           Business                  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  discordRoleId      String?
+  color              String?
+  name               String
+  subName            String?
+  position           Int
+  canManageEmployees Boolean                   @default(false)
+  canManageBusiness  Boolean                   @default(false)
+  employees          BusinessEmployee[]
+  progressionsFrom   BusinessRoleProgression[] @relation("BusinessProgressionFrom")
+  progressionsTo     BusinessRoleProgression[] @relation("BusinessProgressionTo")
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  @@unique([businessId, name])
+}
+
+model BusinessRoleProgression {
+  fromRoleId String
+  fromRole   BusinessRole @relation("BusinessProgressionFrom", fields: [fromRoleId], references: [id], onDelete: Cascade)
+  toRoleId   String
+  toRole     BusinessRole @relation("BusinessProgressionTo", fields: [toRoleId], references: [id], onDelete: Cascade)
+
+  @@id([fromRoleId, toRoleId])
+}
+
+model BusinessEmployee {
+  id             String       @id @default(cuid())
+  businessId     String
+  business       Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessRoleId String
+  businessRole   BusinessRole @relation(fields: [businessRoleId], references: [id], onDelete: Cascade)
+  characterId    String
+  character      Character    @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  userId         String
+  assignedAt     DateTime     @default(now())
+
+  @@unique([businessId, characterId])
 }

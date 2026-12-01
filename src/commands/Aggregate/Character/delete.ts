@@ -1,14 +1,15 @@
 import { ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
+import { buildPickList } from '../../../core/pagination.js';
 import { db } from '../../../db/index.js';
 
 export function buildDeleteConfirmation(character: {
     id: string;
     name: string;
-    memberships: Array<{ group: { name: string }; groupRole: { name: string } }>;
+    factionMemberships: Array<{ faction: { name: string }; factionRole: { name: string } }>;
 }): object {
-    const warning = character.memberships.length > 0
-        ? `\n-# This will also remove them from: ${character.memberships.map(m => `**${m.groupRole.name}** in **${m.group.name}**`).join(', ')} (Discord roles included).`
+    const warning = character.factionMemberships.length > 0
+        ? `\n-# This will also remove them from: ${character.factionMemberships.map(m => `**${m.factionRole.name}** in **${m.faction.name}**`).join(', ')} (Discord roles included).`
         : '';
 
     return {
@@ -23,22 +24,38 @@ export function buildDeleteConfirmation(character: {
     };
 }
 
-export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    const guildId = interaction.guildId!;
-    const userId  = interaction.user.id;
-
-    const characters = await db.character.findMany({
+/** The caller's own characters in this server, with the faction roles deleting them would drop. */
+export function fetchDeletableCharacters(guildId: string, userId: string) {
+    return db.character.findMany({
         where:   { guildId, userId },
         orderBy: { name: 'asc' },
         include: {
-            memberships: {
+            factionMemberships: {
                 include: {
-                    group:     { select: { name: true } },
-                    groupRole: { select: { name: true } },
+                    faction:     { select: { name: true } },
+                    factionRole: { select: { name: true } },
                 },
             },
         },
     });
+}
+
+export function buildDeletePickList(characters: Array<{ id: string; name: string; factionMemberships: unknown[] }>, page: number): unknown[] {
+    return buildPickList({
+        header: '## Delete a Character\n-# Choose which of your characters to delete.',
+        items:  characters.map(c => ({
+            text:     `### ${c.name}\n-# ${c.factionMemberships.length > 0 ? `${c.factionMemberships.length} role(s)` : 'No roles'}`,
+            customId: `character_delete_pick:${c.id}`,
+            label:    'Delete',
+            style:    4,
+        })),
+        page,
+        pageId: p => `character_delete_page:${p}`,
+    });
+}
+
+export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
+    const characters = await fetchDeletableCharacters(interaction.guildId!, interaction.user.id);
 
     if (characters.length === 0) {
         await interaction.editReply({
@@ -48,33 +65,8 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         return;
     }
 
-    if (characters.length === 1) {
-        await interaction.editReply({
-            flags:      MessageFlags.IsComponentsV2,
-            components: [buildDeleteConfirmation(characters[0])],
-        } as never);
-        return;
-    }
-
-    const options = characters.map(c => ({
-        label:       c.name,
-        value:       c.id,
-        description: c.memberships.length > 0 ? `${c.memberships.length} role(s)` : 'No roles',
-    }));
-
     await interaction.editReply({
         flags:      MessageFlags.IsComponentsV2,
-        components: [{
-            type:       17,
-            components: [
-                { type: 10, content: 'Select a character to delete:' },
-                { type: 1,  components: [{
-                    type:        3,
-                    custom_id:   'character_delete_select',
-                    placeholder: 'Select a character',
-                    options,
-                }]},
-            ],
-        }],
+        components: characters.length === 1 ? [buildDeleteConfirmation(characters[0])] : buildDeletePickList(characters, 0),
     } as never);
 }

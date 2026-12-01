@@ -10,10 +10,16 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         where:   { guildId, userId },
         orderBy: { name: 'asc' },
         include: {
-            memberships: {
+            factionMemberships: {
                 include: {
-                    group:     { select: { name: true, codeName: true } },
-                    groupRole: { select: { name: true, position: true } },
+                    faction:     { select: { name: true, codeName: true } },
+                    factionRole: { select: { name: true, position: true } },
+                },
+            },
+            businessEmployment: {
+                include: {
+                    business:     { select: { name: true } },
+                    businessRole: { select: { name: true } },
                 },
             },
         },
@@ -33,9 +39,11 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     ];
 
     for (const c of characters) {
-        const roles = c.memberships.length > 0
-            ? c.memberships.map(m => `${m.groupRole.name} in **${m.group.name}**`).join('\n')
-            : '*Not currently assigned to any role.*';
+        const held = [
+            ...c.factionMemberships.map(m => `${m.factionRole.name} in **${m.faction.name}**`),
+            ...c.businessEmployment.map(e => `${e.businessRole.name} at **${e.business.name}**`),
+        ];
+        const roles = held.length > 0 ? held.join('\n') : '*Not currently holding any rank.*';
         const bioLine = c.bio ? `\n-# ${c.bio}` : '';
         inner.push({ type: 10, content: `**${c.name}**${bioLine}\n${roles}` });
     }

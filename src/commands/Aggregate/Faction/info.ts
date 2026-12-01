@@ -1,14 +1,16 @@
 import { ChatInputCommandInteraction, Collection, Guild, GuildMember, MessageFlags } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { DEFAULT_GRAPH_THEME, GRAPH_THEME_OPTIONS } from '../../../core/roleGraph.js';
+import { buildPagedPanel, paginate } from '../../../core/pagination.js';
 import { db } from '../../../db/index.js';
+import { findFactionByCode } from './shared.js';
 
 // Each member is one text display, so components aren't the constraint — Discord's 4000-char text cap is.
 // The header can run ~470 chars (200-char name and code name), leaving 20 × ENTRY_MAX_LENGTH under the cap.
 const PAGE_SIZE = 20;
 const ENTRY_MAX_LENGTH = 170;
 
-type GroupWithMembers = {
+type FactionWithMembers = {
     id:              string;
     name:            string;
     codeName:        string;
@@ -18,11 +20,11 @@ type GroupWithMembers = {
     members:  Array<{
         userId:    string;
         character: { name: string };
-        groupRole: { name: string; position: number };
+        factionRole: { name: string; position: number };
     }>;
 };
 
-export type GroupWithStats = {
+export type FactionWithStats = {
     id:       string;
     name:     string;
     codeName: string;
@@ -30,89 +32,77 @@ export type GroupWithStats = {
     roles:    Array<{ name: string; position: number; _count: { members: number } }>;
 };
 
-export async function buildInfoComponents(guild: Guild, group: GroupWithMembers, page: number): Promise<unknown[]> {
-    const totalPages  = Math.max(1, Math.ceil(group.members.length / PAGE_SIZE));
-    const safePage    = Math.min(Math.max(page, 0), totalPages - 1);
-    const pageMembers = group.members.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+export async function buildInfoComponents(guild: Guild, faction: FactionWithMembers, page: number): Promise<unknown[]> {
+    const { items: pageMembers, page: safePage, totalPages } = paginate(faction.members, page, PAGE_SIZE);
 
     // Batch-fetch Discord handles for the owner + current page
-    const userIds = [...new Set([group.ownerId, ...pageMembers.map(m => m.userId)])];
+    const userIds = [...new Set([faction.ownerId, ...pageMembers.map(m => m.userId)])];
     const fetched: Collection<string, GuildMember> = userIds.length > 0
         ? await guild.members.fetch({ user: userIds }).catch(() => new Collection<string, GuildMember>())
         : new Collection<string, GuildMember>();
     const handle = (id: string) => fetched.get(id)?.displayName ?? id;
-    const theme  = GRAPH_THEME_OPTIONS.find(o => o.value === group.backgroundTheme)
+    const theme  = GRAPH_THEME_OPTIONS.find(o => o.value === faction.backgroundTheme)
         ?? GRAPH_THEME_OPTIONS.find(o => o.value === DEFAULT_GRAPH_THEME)!;
 
     const inner: unknown[] = [
-        { type: 10, content: `## ${group.name}` },
-        { type: 10, content: `-# ${group.codeName} — ${handle(group.ownerId)} · Theme: ${theme.label}` },
+        { type: 10, content: `## ${faction.name}` },
+        { type: 10, content: `-# ${faction.codeName} — ${handle(faction.ownerId)} · Theme: ${theme.label}` },
         { type: 14, divider: true },
     ];
 
-    if (group.members.length === 0) {
+    if (faction.members.length === 0) {
         inner.push({ type: 10, content: '*No members yet.*' });
     } else {
         for (const m of pageMembers) {
             inner.push({
                 type:    10,
-                content: `${m.groupRole.position} - **${m.groupRole.name}** : ${m.character.name}\n*${handle(m.userId)}*`.slice(0, ENTRY_MAX_LENGTH),
+                content: `${m.factionRole.position} - **${m.factionRole.name}** : ${m.character.name}\n*${handle(m.userId)}*`.slice(0, ENTRY_MAX_LENGTH),
             });
         }
     }
 
-    const components: unknown[] = [{ type: 17, components: inner }];
-
-    if (totalPages > 1) {
-        components.push({
-            type:       1,
-            components: [
-                { type: 2, style: 2, label: '◀', custom_id: `group_info_page:${group.id}:${safePage - 1}`, disabled: safePage === 0 },
-                { type: 2, style: 2, label: '▶', custom_id: `group_info_page:${group.id}:${safePage + 1}`, disabled: safePage === totalPages - 1 },
-            ],
-        });
-    }
+    const components = buildPagedPanel(inner, safePage, totalPages, p => `faction_info_page:${faction.id}:${p}`);
 
     return [
         ...components,
         {
             type: 1,
             components: [
-                { type: 2, style: 2, label: 'Done',        custom_id: `group_info_done:${group.id}` },
-                { type: 2, style: 1, label: 'Group Stats', custom_id: `group_info_stats:${group.id}` },
-                { type: 2, style: 2, label: 'Edit Group',  custom_id: `group_info_edit:${group.id}` },
+                { type: 2, style: 2, label: 'Done',        custom_id: `faction_info_done:${faction.id}` },
+                { type: 2, style: 1, label: 'Faction Stats', custom_id: `faction_info_stats:${faction.id}` },
+                { type: 2, style: 2, label: 'Edit Faction',  custom_id: `faction_info_edit:${faction.id}` },
             ],
         },
     ];
 }
 
-/** Loads a group with everything the info view needs, members ordered by rank then character name. */
-export function fetchInfoGroup(groupId: string) {
-    return db.group.findUnique({
-        where:   { id: groupId },
+/** Loads a faction with everything the info view needs, members ordered by rank then character name. */
+export function fetchInfoFaction(factionId: string) {
+    return db.faction.findUnique({
+        where:   { id: factionId },
         include: {
             members: {
-                include:  { groupRole: { select: { name: true, position: true } }, character: { select: { name: true } } },
-                orderBy:  [{ groupRole: { position: 'desc' } }, { character: { name: 'asc' } }],
+                include:  { factionRole: { select: { name: true, position: true } }, character: { select: { name: true } } },
+                orderBy:  [{ factionRole: { position: 'desc' } }, { character: { name: 'asc' } }],
             },
         },
     });
 }
 
-export async function buildStatsComponents(guild: Guild, group: GroupWithStats): Promise<unknown[]> {
-    const ownerMember = await guild.members.fetch(group.ownerId).catch(() => null);
-    const ownerName   = ownerMember?.displayName ?? group.ownerId;
+export async function buildStatsComponents(guild: Guild, faction: FactionWithStats): Promise<unknown[]> {
+    const ownerMember = await guild.members.fetch(faction.ownerId).catch(() => null);
+    const ownerName   = ownerMember?.displayName ?? faction.ownerId;
 
     const inner: unknown[] = [
-        { type: 10, content: `## ${group.name}` },
-        { type: 10, content: `-# ${group.codeName} — ${ownerName}` },
+        { type: 10, content: `## ${faction.name}` },
+        { type: 10, content: `-# ${faction.codeName} — ${ownerName}` },
         { type: 14, divider: true },
     ];
 
-    if (group.roles.length === 0) {
+    if (faction.roles.length === 0) {
         inner.push({ type: 10, content: '*No roles defined.*' });
     } else {
-        for (const role of group.roles) {
+        for (const role of faction.roles) {
             const count = role._count.members;
             inner.push({
                 type:    10,
@@ -126,8 +116,8 @@ export async function buildStatsComponents(guild: Guild, group: GroupWithStats):
         {
             type: 1,
             components: [
-                { type: 2, style: 2, label: 'Done', custom_id: `group_info_done:${group.id}` },
-                { type: 2, style: 2, label: 'Back', custom_id: `group_info_page:${group.id}:0` },
+                { type: 2, style: 2, label: 'Done', custom_id: `faction_info_done:${faction.id}` },
+                { type: 2, style: 2, label: 'Back', custom_id: `faction_info_page:${faction.id}:0` },
             ],
         },
     ];
@@ -135,27 +125,19 @@ export async function buildStatsComponents(guild: Guild, group: GroupWithStats):
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
     const codeName = interaction.options.getString('code_name', true);
-    const guildId  = interaction.guildId!;
 
-    const group = await db.group.findUnique({
-        where:   { codeName },
-        include: {
-            members: {
-                include:  { groupRole: { select: { name: true, position: true } }, character: { select: { name: true } } },
-                orderBy:  [{ groupRole: { position: 'desc' } }, { character: { name: 'asc' } }],
-            },
-        },
-    });
+    const found   = await findFactionByCode(codeName, interaction.guildId!);
+    const faction = found ? await fetchInfoFaction(found.id) : null;
 
-    if (!group || group.guildId !== guildId) {
+    if (!faction) {
         await interaction.editReply({
             flags:      MessageFlags.IsComponentsV2,
-            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: `No group with code name \`${codeName}\` exists in this server.` }] }],
+            components: [{ type: 17, accent_color: colors.error, components: [{ type: 10, content: `No faction with code name \`${codeName}\` exists in this server.` }] }],
         } as never);
         return;
     }
 
-    const components = await buildInfoComponents(interaction.guild!, group, 0);
+    const components = await buildInfoComponents(interaction.guild!, faction, 0);
     await interaction.editReply({
         flags:      MessageFlags.IsComponentsV2,
         components,

@@ -1,6 +1,6 @@
 import { Guild } from 'discord.js';
 import { db } from '../../../db/index.js';
-import { ensureLookupRoleId } from '../Roles/lookupRoleSync.js';
+import { ensureLookupRoleId } from '../../../core/lookupRoleSync.js';
 
 type Lookup = { id: string; value: string } | null;
 

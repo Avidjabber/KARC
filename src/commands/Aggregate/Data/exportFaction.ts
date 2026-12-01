@@ -11,35 +11,35 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     const guildId  = interaction.guildId!;
     const userId   = interaction.user.id;
 
-    const group = await db.group.findUnique({
-        where:   { codeName },
+    const faction = await db.faction.findUnique({
+        where:   { guildId_codeName: { guildId, codeName: codeName.trim().toLowerCase() } },
         include: {
             roles: {
                 orderBy: { position: 'asc' },
                 include: { progressionsTo: { include: { toRole: { select: { name: true } } } } },
             },
             members: {
-                orderBy: [{ groupRole: { position: 'asc' } }, { character: { name: 'asc' } }],
-                include: { groupRole: { select: { name: true } }, character: { select: { userId: true, name: true, bio: true } } },
+                orderBy: [{ factionRole: { position: 'asc' } }, { character: { name: 'asc' } }],
+                include: { factionRole: { select: { name: true } }, character: { select: { userId: true, name: true, bio: true } } },
             },
         },
     });
 
-    if (!group || group.guildId !== guildId) {
-        await replyError(interaction, `No group with code name \`${codeName}\` exists in this server.`);
+    if (!faction) {
+        await replyError(interaction, `No faction with code name \`${codeName}\` exists in this server.`);
         return;
     }
 
-    let permitted = group.ownerId === userId;
+    let permitted = faction.ownerId === userId;
     if (!permitted) {
-        const manageGroup = await db.groupRoleMember.findFirst({
-            where: { groupId: group.id, userId, groupRole: { canManageGroup: true } },
+        const manageFaction = await db.factionRoleMember.findFirst({
+            where: { factionId: faction.id, userId, factionRole: { canManageFaction: true } },
         });
-        if (manageGroup) permitted = true;
+        if (manageFaction) permitted = true;
     }
 
     if (!permitted) {
-        await replyError(interaction, 'Only the group owner or a member who can manage the group can export it.');
+        await replyError(interaction, 'Only the faction owner or a member who can manage the faction can export it.');
         return;
     }
 
@@ -47,19 +47,19 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     workbook.creator = 'KARC';
     workbook.created = new Date();
 
-    // ── Group ────────────────────────────────────────────────────────────────
-    const groupSheet = workbook.addWorksheet('Group');
-    groupSheet.columns = [
+    // ── Faction ────────────────────────────────────────────────────────────────
+    const factionSheet = workbook.addWorksheet('Faction');
+    factionSheet.columns = [
         { header: 'field', key: 'field', width: 16 },
         { header: 'value', key: 'value', width: 50 },
     ];
-    groupSheet.addRows([
+    factionSheet.addRows([
         { field: 'formatVersion', value: FORMAT_VERSION },
-        { field: 'name',          value: group.name },
-        { field: 'codeName',      value: group.codeName },
-        { field: 'ownerId',       value: group.ownerId },
-        { field: 'guildId',       value: group.guildId },
-        { field: 'createdAt',     value: group.createdAt.toISOString() },
+        { field: 'name',          value: faction.name },
+        { field: 'codeName',      value: faction.codeName },
+        { field: 'ownerId',       value: faction.ownerId },
+        { field: 'guildId',       value: faction.guildId },
+        { field: 'createdAt',     value: faction.createdAt.toISOString() },
         { field: 'exportedAt',    value: new Date().toISOString() },
     ]);
 
@@ -71,17 +71,17 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         { header: 'position',             key: 'position',             width: 10 },
         { header: 'color',                key: 'color',                width: 10 },
         { header: 'discordRoleId',        key: 'discordRoleId',        width: 22 },
-        { header: 'canManageGroup',       key: 'canManageGroup',       width: 16 },
+        { header: 'canManageFaction',       key: 'canManageFaction',       width: 16 },
         { header: 'canManageAssignments', key: 'canManageAssignments', width: 20 },
     ];
-    for (const role of group.roles) {
+    for (const role of faction.roles) {
         rolesSheet.addRow({
             name:                 role.name,
             subName:              role.subName ?? '',
             position:             role.position,
             color:                role.color ?? '',
             discordRoleId:        role.discordRoleId ?? '',
-            canManageGroup:       role.canManageGroup,
+            canManageFaction:       role.canManageFaction,
             canManageAssignments: role.canManageAssignments,
         });
     }
@@ -92,20 +92,20 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         { header: 'fromRole', key: 'fromRole', width: 24 },
         { header: 'toRole',   key: 'toRole',   width: 24 },
     ];
-    for (const role of group.roles) {
+    for (const role of faction.roles) {
         for (const p of role.progressionsTo) {
             progressionsSheet.addRow({ fromRole: role.name, toRole: p.toRole.name });
         }
     }
 
-    // ── Characters (the characters linked to this group, with their bios) ───
+    // ── Characters (the characters linked to this faction, with their bios) ───
     const charactersSheet = workbook.addWorksheet('Characters');
     charactersSheet.columns = [
         { header: 'userId', key: 'userId', width: 22 },
         { header: 'name',   key: 'name',   width: 28 },
         { header: 'bio',    key: 'bio',    width: 60 },
     ];
-    for (const member of group.members) {
+    for (const member of faction.members) {
         charactersSheet.addRow({
             userId: member.character.userId,
             name:   member.character.name,
@@ -121,21 +121,21 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         { header: 'role',          key: 'role',          width: 24 },
         { header: 'assignedAt',    key: 'assignedAt',    width: 24 },
     ];
-    for (const member of group.members) {
+    for (const member of faction.members) {
         membersSheet.addRow({
             userId:        member.userId,
             characterName: member.character.name,
-            role:          member.groupRole.name,
+            role:          member.factionRole.name,
             assignedAt:    member.assignedAt.toISOString(),
         });
     }
 
-    for (const sheet of [groupSheet, rolesSheet, progressionsSheet, charactersSheet, membersSheet]) {
+    for (const sheet of [factionSheet, rolesSheet, progressionsSheet, charactersSheet, membersSheet]) {
         sheet.getRow(1).font = { bold: true };
     }
 
     const buffer        = await workbook.xlsx.writeBuffer();
-    const safeCodeName  = group.codeName.replace(/[^a-z0-9_-]/gi, '_');
+    const safeCodeName  = faction.codeName.replace(/[^a-z0-9_-]/gi, '_');
     const attachment    = new AttachmentBuilder(Buffer.from(buffer), { name: `${safeCodeName}.xlsx` });
 
     await interaction.editReply({
@@ -146,7 +146,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
             accent_color: colors.success,
             components:   [{
                 type:    10,
-                content: `Exported **${group.name}** (\`${group.codeName}\`) — ${group.roles.length} role(s), ${group.roles.reduce((n, r) => n + r.progressionsTo.length, 0)} progression(s), ${group.members.length} member(s).`,
+                content: `Exported **${faction.name}** (\`${faction.codeName}\`) — ${faction.roles.length} role(s), ${faction.roles.reduce((n, r) => n + r.progressionsTo.length, 0)} progression(s), ${faction.members.length} member(s).`,
             }],
         }],
     } as never);
