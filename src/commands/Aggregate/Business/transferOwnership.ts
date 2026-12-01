@@ -7,7 +7,7 @@ import { errorComponents, findBusinessByCode } from './shared.js';
 const TRANSFER_TIMEOUT_MS = 10 * 60 * 1000;
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    const codeName   = interaction.options.getString('business', true);
+    const codeName   = interaction.options.getString('code_name', true);
     const targetUser = interaction.options.getUser('user', true);
     const userId     = interaction.user.id;
 

@@ -42,7 +42,7 @@ export const data = new SlashCommandBuilder()
             .setDescription('Mark a business as open')
             .addStringOption(opt =>
                 opt
-                    .setName('business')
+                    .setName('code_name')
                     .setDescription('Code name of the business')
                     .setRequired(true),
             ),
@@ -53,7 +53,7 @@ export const data = new SlashCommandBuilder()
             .setDescription('Mark a business as closed')
             .addStringOption(opt =>
                 opt
-                    .setName('business')
+                    .setName('code_name')
                     .setDescription('Code name of the business')
                     .setRequired(true),
             ),
@@ -128,7 +128,7 @@ export const data = new SlashCommandBuilder()
             .setDescription('Transfer ownership of a business to another server member')
             .addStringOption(opt =>
                 opt
-                    .setName('business')
+                    .setName('code_name')
                     .setDescription('Code name of the business to transfer')
                     .setRequired(true),
             )

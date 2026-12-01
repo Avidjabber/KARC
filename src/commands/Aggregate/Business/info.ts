@@ -59,13 +59,45 @@ export async function buildBusinessInfoComponents(guild: Guild, business: InfoBu
     components.push({
         type: 1,
         components: [
-            { type: 2, style: 2, label: 'Done', custom_id: `business_info_done:${business.id}` },
+            { type: 2, style: 2, label: 'Done',           custom_id: `business_info_done:${business.id}` },
+            { type: 2, style: 1, label: 'Business Stats', custom_id: `business_info_stats:${business.id}` },
             statusButton,
-            { type: 2, style: 2, label: 'Edit Business', custom_id: `business_info_edit:${business.id}` },
+            { type: 2, style: 2, label: 'Edit Business',  custom_id: `business_info_edit:${business.id}` },
         ],
     });
 
     return components;
+}
+
+/** Employees per rank, highest rank first — the Business Stats view, mirroring Faction Stats. */
+export async function buildBusinessStatsComponents(guild: Guild, business: { id: string; name: string; codeName: string; ownerId: string }): Promise<unknown[]> {
+    const ranks     = await db.businessRole.findMany({
+        where:   { businessId: business.id },
+        orderBy: { position: 'desc' },
+        include: { _count: { select: { employees: true } } },
+    });
+    const owner     = await guild.members.fetch(business.ownerId).catch(() => null);
+    const ownerName = owner?.displayName ?? business.ownerId;
+
+    const inner: unknown[] = [
+        { type: 10, content: `## ${business.name}` },
+        { type: 10, content: `-# ${business.codeName} — ${ownerName}` },
+        { type: 14, divider: true },
+        ...(ranks.length === 0
+            ? [{ type: 10, content: '*No ranks defined.*' }]
+            : ranks.map(r => {
+                const count = r._count.employees;
+                return { type: 10, content: `**${r.position} — ${r.name}** : ${count} ${count === 1 ? 'employee' : 'employees'}` };
+            })),
+    ];
+
+    return [
+        { type: 17, components: inner },
+        { type: 1, components: [
+            { type: 2, style: 2, label: 'Done', custom_id: `business_info_done:${business.id}` },
+            { type: 2, style: 2, label: 'Back', custom_id: `business_info_page:${business.id}:0` },
+        ] },
+    ];
 }
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {

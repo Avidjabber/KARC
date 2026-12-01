@@ -25,7 +25,7 @@ export const data = new SlashCommandBuilder()
             .setDescription('Transfer ownership of a faction to another server member')
             .addStringOption(opt =>
                 opt
-                    .setName('faction')
+                    .setName('code_name')
                     .setDescription('Code name of the faction to transfer')
                     .setRequired(true),
             )

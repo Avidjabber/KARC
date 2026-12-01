@@ -28,7 +28,7 @@ import { handleCharacterInfoPage, handleCharacterInfoPick } from '../commands/Ag
 import { handlePurgePage, handlePurgeDelete, handlePurgeConfirm, handlePurgeCancel } from '../commands/Aggregate/Character/purgeHandlers.js';
 
 import { handleBusinessCreateModal } from '../commands/Aggregate/Business/createHandlers.js';
-import { handleBusinessInfoPage, handleBusinessInfoStatus, handleBusinessInfoDone, handleBusinessInfoEdit, handleBusinessEditModal } from '../commands/Aggregate/Business/infoHandlers.js';
+import { handleBusinessInfoPage, handleBusinessInfoStats, handleBusinessInfoStatus, handleBusinessInfoDone, handleBusinessInfoEdit, handleBusinessEditModal } from '../commands/Aggregate/Business/infoHandlers.js';
 import { handleBusinessListPage, handleBusinessListInfo } from '../commands/Aggregate/Business/list.js';
 import { handleBusinessTransferAccept, handleBusinessTransferReject } from '../commands/Aggregate/Business/transferOwnership.js';
 import { handleBusinessDeletePage, handleBusinessDeletePick, handleBusinessDeleteConfirm, handleBusinessDeleteCancel } from '../commands/Aggregate/Business/delete.js';
@@ -110,6 +110,7 @@ export const buttonHandlers: ComponentHandler[] = [
     { prefix: 'character_editpanel_back:', handler: i => handleEditPanelBack(i as ButtonInteraction) },
     { prefix: 'character_editpanel_done:', handler: i => handleEditPanelDone(i as ButtonInteraction) },
     { prefix: 'business_info_page:',       handler: i => handleBusinessInfoPage(i as ButtonInteraction) },
+    { prefix: 'business_info_stats:',      handler: i => handleBusinessInfoStats(i as ButtonInteraction) },
     { prefix: 'business_info_status:',     handler: i => handleBusinessInfoStatus(i as ButtonInteraction) },
     { prefix: 'business_info_done:',       handler: i => handleBusinessInfoDone(i as ButtonInteraction) },
     { prefix: 'business_info_edit:',       handler: i => handleBusinessInfoEdit(i as ButtonInteraction) },

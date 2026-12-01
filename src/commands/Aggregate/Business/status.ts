@@ -5,7 +5,7 @@ import { canManageBusiness, errorComponents, findBusinessByCode, NO_MANAGE_PERMI
 
 /** /business open and /business close — both set the status explicitly rather than toggling. */
 export async function execute(interaction: ChatInputCommandInteraction, isOpen: boolean): Promise<void> {
-    const codeName = interaction.options.getString('business', true);
+    const codeName = interaction.options.getString('code_name', true);
 
     const business = await findBusinessByCode(codeName, interaction.guildId!);
     if (!business) {

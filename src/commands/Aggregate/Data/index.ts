@@ -1,5 +1,6 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
-import { execute as dataExportFaction } from './exportFaction.js';
+import { businessAdapter, factionAdapter } from '../../../core/groups/adapter.js';
+import { executeExport } from '../../../core/groups/export.js';
 
 export const data = new SlashCommandBuilder()
     .setName('data')
@@ -14,9 +15,21 @@ export const data = new SlashCommandBuilder()
                     .setDescription('Code name of the faction to export')
                     .setRequired(true),
             ),
+    )
+    .addSubcommand(sub =>
+        sub
+            .setName('exportbusiness')
+            .setDescription('Export a business (ranks, promotions, employees) to an Excel file')
+            .addStringOption(opt =>
+                opt
+                    .setName('code_name')
+                    .setDescription('Code name of the business to export')
+                    .setRequired(true),
+            ),
     );
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
     const sub = interaction.options.getSubcommand();
-    if (sub === 'exportfaction') return dataExportFaction(interaction);
+    if (sub === 'exportfaction')  return executeExport(factionAdapter, interaction);
+    if (sub === 'exportbusiness') return executeExport(businessAdapter, interaction);
 }

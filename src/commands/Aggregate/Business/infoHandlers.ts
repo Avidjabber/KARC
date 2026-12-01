@@ -5,7 +5,7 @@ import { extractField } from '../../../core/modalUtils.js';
 import { isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
 import { buildBusinessModal } from './create.js';
-import { buildBusinessInfoComponents, fetchInfoBusiness } from './info.js';
+import { buildBusinessInfoComponents, buildBusinessStatsComponents, fetchInfoBusiness } from './info.js';
 import { canManageBusiness, errorComponents, NO_MANAGE_PERMISSION } from './shared.js';
 
 const GONE = 'This business no longer exists.';
@@ -52,6 +52,22 @@ export async function handleBusinessInfoStatus(interaction: ButtonInteraction): 
         components: updated
             ? await buildBusinessInfoComponents(interaction.guild!, updated, parseInt(pageStr ?? '0', 10))
             : errorComponents(GONE),
+    } as never);
+}
+
+// customId: business_info_stats:<businessId>
+export async function handleBusinessInfoStats(interaction: ButtonInteraction): Promise<void> {
+    const businessId = interaction.customId.split(':')[1];
+
+    const business = await db.business.findUnique({ where: { id: businessId } });
+    if (!business || business.guildId !== interaction.guildId) {
+        await interaction.update({ flags: MessageFlags.IsComponentsV2, components: errorComponents(GONE) } as never);
+        return;
+    }
+
+    await interaction.update({
+        flags:      MessageFlags.IsComponentsV2,
+        components: await buildBusinessStatsComponents(interaction.guild!, business),
     } as never);
 }
 

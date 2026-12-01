@@ -14,6 +14,7 @@ export type Group = {
     ownerId:         string;
     discordRoleId:   string | null;
     backgroundTheme: string;  // decor behind the rank chart
+    createdAt:       Date;
 };
 
 export type Rank = {
@@ -42,6 +43,7 @@ export type Membership = {
     rankId:      string;
     characterId: string;
     userId:      string;
+    assignedAt:  Date;
 };
 
 export type MembershipDetail = Membership & {
@@ -61,6 +63,8 @@ export interface GroupAdapter {
     membersLabel: string;   // label of canManageMembers
 
     getGroup(id: string): Promise<Group | null>;
+    /** Looks up a group by code name — code names are unique per server. */
+    findGroupByCode(guildId: string, codeName: string): Promise<Group | null>;
     listGroups(guildId: string): Promise<Group[]>;
     setGroupDiscordRole(id: string, discordRoleId: string): Promise<void>;
 
@@ -116,11 +120,11 @@ function toFactionRole(data: Partial<RankInput>) {
 const factionMemberInclude = { factionRole: true, faction: { select: { name: true } }, character: { select: { name: true } } } as const;
 
 function fromFactionMember(m: {
-    id: string; factionId: string; factionRoleId: string; characterId: string; userId: string;
+    id: string; factionId: string; factionRoleId: string; characterId: string; userId: string; assignedAt: Date;
     factionRole: FactionRoleRow; faction: { name: string }; character: { name: string };
 }): MembershipDetail {
     return {
-        id: m.id, groupId: m.factionId, rankId: m.factionRoleId, characterId: m.characterId, userId: m.userId,
+        id: m.id, groupId: m.factionId, rankId: m.factionRoleId, characterId: m.characterId, userId: m.userId, assignedAt: m.assignedAt,
         characterName: m.character.name, groupName: m.faction.name, rank: fromFactionRole(m.factionRole),
     };
 }
@@ -130,6 +134,7 @@ export const factionAdapter: GroupAdapter = {
     manageLabel: 'Can Manage Faction', membersLabel: 'Can Manage Assignments',
 
     getGroup: id => db.faction.findUnique({ where: { id } }),
+    findGroupByCode: (guildId, codeName) => db.faction.findUnique({ where: { guildId_codeName: { guildId, codeName: codeName.trim().toLowerCase() } } }),
     listGroups: guildId => db.faction.findMany({ where: { guildId }, orderBy: { name: 'asc' } }),
     setGroupDiscordRole: async (id, discordRoleId) => { await db.faction.update({ where: { id }, data: { discordRoleId } }); },
 
@@ -189,7 +194,7 @@ export const factionAdapter: GroupAdapter = {
     },
     listGroupMemberships: async groupId => {
         const rows = await db.factionRoleMember.findMany({ where: { factionId: groupId } });
-        return rows.map(m => ({ id: m.id, groupId: m.factionId, rankId: m.factionRoleId, characterId: m.characterId, userId: m.userId }));
+        return rows.map(m => ({ id: m.id, groupId: m.factionId, rankId: m.factionRoleId, characterId: m.characterId, userId: m.userId, assignedAt: m.assignedAt }));
     },
     listGroupMembers: async groupId => {
         const rows = await db.factionRoleMember.findMany({
@@ -235,11 +240,11 @@ function toBusinessRole(data: Partial<RankInput>) {
 const businessEmployeeInclude = { businessRole: true, business: { select: { name: true } }, character: { select: { name: true } } } as const;
 
 function fromBusinessEmployee(e: {
-    id: string; businessId: string; businessRoleId: string; characterId: string; userId: string;
+    id: string; businessId: string; businessRoleId: string; characterId: string; userId: string; assignedAt: Date;
     businessRole: BusinessRoleRow; business: { name: string }; character: { name: string };
 }): MembershipDetail {
     return {
-        id: e.id, groupId: e.businessId, rankId: e.businessRoleId, characterId: e.characterId, userId: e.userId,
+        id: e.id, groupId: e.businessId, rankId: e.businessRoleId, characterId: e.characterId, userId: e.userId, assignedAt: e.assignedAt,
         characterName: e.character.name, groupName: e.business.name, rank: fromBusinessRole(e.businessRole),
     };
 }
@@ -249,6 +254,7 @@ export const businessAdapter: GroupAdapter = {
     manageLabel: 'Can Manage Business', membersLabel: 'Can Manage Employees',
 
     getGroup: id => db.business.findUnique({ where: { id } }),
+    findGroupByCode: (guildId, codeName) => db.business.findUnique({ where: { guildId_codeName: { guildId, codeName: codeName.trim().toLowerCase() } } }),
     listGroups: guildId => db.business.findMany({ where: { guildId }, orderBy: { name: 'asc' } }),
     setGroupDiscordRole: async (id, discordRoleId) => { await db.business.update({ where: { id }, data: { discordRoleId } }); },
 
@@ -308,7 +314,7 @@ export const businessAdapter: GroupAdapter = {
     },
     listGroupMemberships: async groupId => {
         const rows = await db.businessEmployee.findMany({ where: { businessId: groupId } });
-        return rows.map(e => ({ id: e.id, groupId: e.businessId, rankId: e.businessRoleId, characterId: e.characterId, userId: e.userId }));
+        return rows.map(e => ({ id: e.id, groupId: e.businessId, rankId: e.businessRoleId, characterId: e.characterId, userId: e.userId, assignedAt: e.assignedAt }));
     },
     listGroupMembers: async groupId => {
         const rows = await db.businessEmployee.findMany({

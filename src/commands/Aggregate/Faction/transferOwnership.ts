@@ -6,7 +6,7 @@ import { findFactionByCode } from './shared.js';
 const TRANSFER_TIMEOUT_MS = 10 * 60 * 1000;
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    const codeName   = interaction.options.getString('faction', true);
+    const codeName   = interaction.options.getString('code_name', true);
     const targetUser = interaction.options.getUser('user', true);
     const guildId    = interaction.guildId!;
     const userId     = interaction.user.id;

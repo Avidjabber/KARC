@@ -80,7 +80,7 @@ const PAGES: HelpPage[] = [
             + '• **Factions** — `/faction info`, `/faction viewmembers`, `/faction transferownership`, `/faction delete`\n'
             + '• **Businesses** — `/business info`, `/business transferownership`, `/business delete`\n'
             + '• **Admin** — `/admin sync` *(Administrators)* re-links faction, business, career, and residence Discord roles\n'
-            + '• **Data** — `/data exportfaction` exports a faction to an Excel file',
+            + '• **Data** — `/data exportfaction` and `/data exportbusiness` export a faction or business to an Excel file',
             '-# Removing a member or character only drops Discord roles that none of the owner\'s other characters still hold.',
         ],
     },
