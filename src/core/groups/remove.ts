@@ -1,13 +1,17 @@
 import { ButtonInteraction, ChatInputCommandInteraction, Guild, MessageFlags } from 'discord.js';
 import { colors } from '../colors.js';
 import { removeUnheldDiscordRoles } from '../discordRoleCleanup.js';
+import { fetchOwnerLabels } from '../memberDisplay.js';
 import { buildPickList } from '../pagination.js';
 import { adapterFor, GroupAdapter, MembershipDetail } from './adapter.js';
-import { Caller, GroupAccess, getGroupAccess, loadGroupAccess, reaches } from './access.js';
+import { Caller, GroupAccess, getGroupAccess, listAccessibleGroups, loadGroupAccess, reaches } from './access.js';
 
-// /business fire @user — removes one of a member's characters from a group. Lists the characters the caller
-// may remove (skipped if only one), then confirms. Limited access only reaches ranks below the caller's own.
-// Ids: rm_<step>:<kind>:...
+// Removing characters from a group, two ways in — both end at the same confirmation:
+//   • by member  — /faction remove @user, /business fire @user: lists that member's characters the caller may
+//                  remove (skipped if only one).
+//   • by browsing — /faction removemembers, /business removeemployees: pick a group (skipped if only one), then
+//                  page through everyone in it; rows outside the caller's reach are disabled.
+// Limited access only reaches ranks below the caller's own. Ids: rm_<step>:<kind>:...
 
 type Actor = Caller & { guild: Guild | null };
 
@@ -79,6 +83,57 @@ async function confirmStep(adapter: GroupAdapter, caller: Actor, membershipId: s
     }];
 }
 
+// ── Browse mode ────────────────────────────────────────────────────────────────
+
+// Each row's text stays well under 4000 / 10 so a full page fits Discord's per-message text cap.
+const ENTRY_MAX_LENGTH = 360;
+
+const plural = (adapter: GroupAdapter) => adapter.noun === 'business' ? 'businesses' : 'factions';
+
+async function browseGroupStep(adapter: GroupAdapter, caller: Actor, page: number): Promise<unknown[]> {
+    const groups = await listAccessibleGroups(adapter, caller);
+    if (groups.length === 0) return errorComponents(`You do not own or manage any ${plural(adapter)} in this server.`);
+    if (groups.length === 1) return browseListStep(adapter, caller, groups[0].id, 0);
+
+    return buildPickList({
+        header: `## Remove ${adapter.memberNoun === 'employee' ? 'Employees' : 'Members'}\n-# Choose a ${adapter.noun}.`,
+        items:  groups.map(g => ({ text: `**${g.name}**\n-# ${g.codeName}`, customId: `rm_grp:${adapter.kind}:${g.id}` })),
+        page,
+        pageId: p => `rm_grppage:${adapter.kind}:${p}`,
+    });
+}
+
+async function browseListStep(adapter: GroupAdapter, caller: Actor, groupId: string, page: number): Promise<unknown[]> {
+    const ctx = await loadGroupAccess(adapter, groupId, caller);
+    if (!ctx) return errorComponents(`This ${adapter.noun} no longer exists, or you can no longer remove anyone from it.`);
+
+    const { group, access } = ctx;
+    const members = await adapter.listGroupMembers(groupId);
+    const owners  = await fetchOwnerLabels(caller.guild!, members.map(m => m.userId));
+    const noun    = adapter.memberNoun;
+    const limit   = access.full ? '' : `\n-# You can remove characters ranked below **Rank ${access.maxRank}**.`;
+
+    return buildPickList({
+        header:    `## Remove ${noun === 'employee' ? 'Employees' : 'Members'} — ${group.name}\n-# ${group.codeName} · ${members.length} ${noun}(s)${limit}`,
+        items:     members.map(m => ({
+            text:     `### ${m.characterName}\n**${m.rank.name}** (Rank ${m.rank.position})\n${owners.get(m.userId)}`.slice(0, ENTRY_MAX_LENGTH),
+            customId: `rm_mem:${adapter.kind}:${m.id}`,
+            label:    'Remove',
+            style:    4,
+            disabled: !reaches(access, m.rank.position),
+        })),
+        page,
+        pageId:    p => `rm_list:${adapter.kind}:${groupId}:${p}`,
+        emptyText: `*No ${noun}s in this ${adapter.noun}.*`,
+    });
+}
+
+export async function executeBrowseRemove(adapter: GroupAdapter, interaction: ChatInputCommandInteraction): Promise<void> {
+    await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: await browseGroupStep(adapter, interaction, 0) } as never);
+}
+
+// ── Entry point and handlers ───────────────────────────────────────────────────
+
 export async function executeRemove(adapter: GroupAdapter, interaction: ChatInputCommandInteraction): Promise<void> {
     const targetUser = interaction.options.getUser('user', true);
     await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: await memberStep(adapter, interaction, targetUser.id, 0) } as never);
@@ -92,6 +147,18 @@ async function show(interaction: ButtonInteraction, components: unknown[]): Prom
 export async function handleRemovePage(interaction: ButtonInteraction): Promise<void> {
     const [, kind, targetUserId, pageStr] = interaction.customId.split(':');
     await show(interaction, await memberStep(adapterFor(kind), interaction, targetUserId, parseInt(pageStr, 10)));
+}
+
+// customId: rm_grppage:<kind>:<page>
+export async function handleRemoveBrowseGroupPage(interaction: ButtonInteraction): Promise<void> {
+    const [, kind, pageStr] = interaction.customId.split(':');
+    await show(interaction, await browseGroupStep(adapterFor(kind), interaction, parseInt(pageStr, 10)));
+}
+
+// customId: rm_grp:<kind>:<groupId>   and   rm_list:<kind>:<groupId>:<page>
+export async function handleRemoveBrowseList(interaction: ButtonInteraction): Promise<void> {
+    const [, kind, groupId, pageStr] = interaction.customId.split(':');
+    await show(interaction, await browseListStep(adapterFor(kind), interaction, groupId, parseInt(pageStr ?? '0', 10)));
 }
 
 // customId: rm_mem:<kind>:<membershipId>

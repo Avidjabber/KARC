@@ -43,6 +43,7 @@ CREATE TABLE "Business" (
     "guildId" TEXT NOT NULL,
     "discordRoleId" TEXT,
     "isOpen" BOOLEAN NOT NULL DEFAULT false,
+    "backgroundTheme" TEXT NOT NULL DEFAULT 'moon',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

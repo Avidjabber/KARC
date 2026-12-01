@@ -86,7 +86,7 @@ export async function handleFactionEditModal(interaction: ModalSubmitInteraction
         try {
             const discordRole = await interaction.guild!.roles.fetch(faction.discordRoleId);
             if (discordRole) await discordRole.edit({ name, reason: `KARC: faction renamed from "${faction.name}"` });
-            else warning = 'The faction was updated, but its linked Discord faction tag no longer exists — run a role sync to recreate it.';
+            else warning = 'The faction was updated, but its linked Discord faction tag no longer exists — an Administrator can run `/admin sync` to recreate it.';
         } catch (err) {
             console.error('[handleFactionEditModal] Discord role rename failed:', err);
             warning = 'The faction was updated, but the Discord faction tag could not be renamed. Make sure the bot has Manage Roles permission.';

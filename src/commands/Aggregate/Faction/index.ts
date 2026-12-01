@@ -1,17 +1,15 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 import { execute as factionCreate } from './create.js';
 import { execute as factionTransferOwnership } from './transferOwnership.js';
-import { execute as factionRole } from './role.js';
 import { execute as factionInfo } from './info.js';
-import { execute as factionViewMembers } from './viewMembers.js';
 import { execute as factionDelete } from './delete.js';
 import { execute as factionList } from './list.js';
-import { execute as factionRemoveMembers } from './removeMembers.js';
-
 import { factionAdapter } from '../../../core/groups/adapter.js';
 import { executeAssign } from '../../../core/groups/assign.js';
 import { executeProgression } from '../../../core/groups/progression.js';
 import { executeRanks } from '../../../core/groups/ranksPanel.js';
+import { executePublicView } from '../../../core/groups/publicViews.js';
+import { executeBrowseRemove, executeRemove } from '../../../core/groups/remove.js';
 
 export const data = new SlashCommandBuilder()
     .setName('faction')
@@ -40,13 +38,13 @@ export const data = new SlashCommandBuilder()
     )
     .addSubcommand(sub =>
         sub
-            .setName('viewroles')
-            .setDescription('Post a faction\'s role chart in this channel'),
+            .setName('viewranks')
+            .setDescription('Post a faction\'s rank chart in this channel'),
     )
     .addSubcommand(sub =>
         sub
             .setName('info')
-            .setDescription('View members and roles for a faction')
+            .setDescription('View the members and ranks of a faction')
             .addStringOption(opt =>
                 opt
                     .setName('code_name')
@@ -104,6 +102,17 @@ export const data = new SlashCommandBuilder()
     )
     .addSubcommand(sub =>
         sub
+            .setName('remove')
+            .setDescription('Remove a character belonging to a member from a faction')
+            .addUserOption(opt =>
+                opt
+                    .setName('user')
+                    .setDescription('Server member whose character to remove')
+                    .setRequired(true),
+            ),
+    )
+    .addSubcommand(sub =>
+        sub
             .setName('removemembers')
             .setDescription('Browse a faction\'s members and remove characters from it'),
     )
@@ -119,14 +128,15 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     const sub = interaction.options.getSubcommand();
     if (sub === 'create')            return factionCreate(interaction);
     if (sub === 'transferownership') return factionTransferOwnership(interaction);
-    if (sub === 'viewroles')         return factionRole(interaction);
+    if (sub === 'viewranks')         return executePublicView(factionAdapter, interaction, 'ranks');
     if (sub === 'info')              return factionInfo(interaction);
-    if (sub === 'viewmembers')       return factionViewMembers(interaction);
+    if (sub === 'viewmembers')       return executePublicView(factionAdapter, interaction, 'members');
     if (sub === 'delete')            return factionDelete(interaction);
     if (sub === 'list')              return factionList(interaction);
     if (sub === 'ranks')             return executeRanks(factionAdapter, interaction);
     if (sub === 'assign')            return executeAssign(factionAdapter, interaction);
     if (sub === 'promote')           return executeProgression(factionAdapter, interaction, 'up');
     if (sub === 'demote')            return executeProgression(factionAdapter, interaction, 'down');
-    if (sub === 'removemembers')     return factionRemoveMembers(interaction);
+    if (sub === 'remove')            return executeRemove(factionAdapter, interaction);
+    if (sub === 'removemembers')     return executeBrowseRemove(factionAdapter, interaction);
 }

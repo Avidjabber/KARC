@@ -2,6 +2,8 @@ import { AttachmentBuilder, ChatInputCommandInteraction, MessageFlags } from 'di
 import ExcelJS from 'exceljs';
 import { colors } from '../../../core/colors.js';
 import { replyError } from '../../../core/reply.js';
+import { getGroupAccess } from '../../../core/groups/access.js';
+import { factionAdapter } from '../../../core/groups/adapter.js';
 import { db } from '../../../db/index.js';
 
 const FORMAT_VERSION = 1;
@@ -9,7 +11,6 @@ const FORMAT_VERSION = 1;
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
     const codeName = interaction.options.getString('code_name', true);
     const guildId  = interaction.guildId!;
-    const userId   = interaction.user.id;
 
     const faction = await db.faction.findUnique({
         where:   { guildId_codeName: { guildId, codeName: codeName.trim().toLowerCase() } },
@@ -30,16 +31,9 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         return;
     }
 
-    let permitted = faction.ownerId === userId;
-    if (!permitted) {
-        const manageFaction = await db.factionRoleMember.findFirst({
-            where: { factionId: faction.id, userId, factionRole: { canManageFaction: true } },
-        });
-        if (manageFaction) permitted = true;
-    }
-
-    if (!permitted) {
-        await replyError(interaction, 'Only the faction owner or a member who can manage the faction can export it.');
+    // Full access: Administrator, owner, or a Can Manage Faction rank
+    if (!(await getGroupAccess(factionAdapter, faction, interaction))?.full) {
+        await replyError(interaction, 'Only the faction owner, an Administrator, or a member who can manage the faction can export it.');
         return;
     }
 
@@ -146,7 +140,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
             accent_color: colors.success,
             components:   [{
                 type:    10,
-                content: `Exported **${faction.name}** (\`${faction.codeName}\`) — ${faction.roles.length} role(s), ${faction.roles.reduce((n, r) => n + r.progressionsTo.length, 0)} progression(s), ${faction.members.length} member(s).`,
+                content: `Exported **${faction.name}** (\`${faction.codeName}\`) — ${faction.roles.length} rank(s), ${faction.roles.reduce((n, r) => n + r.progressionsTo.length, 0)} progression(s), ${faction.members.length} member(s).`,
             }],
         }],
     } as never);

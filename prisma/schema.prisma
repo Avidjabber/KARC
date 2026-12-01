@@ -125,17 +125,18 @@ model FactionRoleMember {
 }
 
 model Business {
-  id            String             @id @default(cuid())
-  codeName      String
-  name          String
-  ownerId       String
-  guildId       String
-  discordRoleId String?
-  isOpen        Boolean            @default(false)
-  roles         BusinessRole[]
-  employees     BusinessEmployee[]
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  id              String             @id @default(cuid())
+  codeName        String
+  name            String
+  ownerId         String
+  guildId         String
+  discordRoleId   String?
+  isOpen          Boolean            @default(false)
+  backgroundTheme String             @default("moon")
+  roles           BusinessRole[]
+  employees       BusinessEmployee[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   @@unique([guildId, codeName])
 }

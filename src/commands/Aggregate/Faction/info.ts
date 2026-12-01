@@ -100,7 +100,7 @@ export async function buildStatsComponents(guild: Guild, faction: FactionWithSta
     ];
 
     if (faction.roles.length === 0) {
-        inner.push({ type: 10, content: '*No roles defined.*' });
+        inner.push({ type: 10, content: '*No ranks defined.*' });
     } else {
         for (const role of faction.roles) {
             const count = role._count.members;

@@ -3,11 +3,7 @@ import { handleFactionCreateModal } from '../commands/Aggregate/Faction/createHa
 import { handleFactionTransferAccept, handleFactionTransferReject } from '../commands/Aggregate/Faction/transferOwnershipHandlers.js';
 import { handleFactionInfoPage, handleFactionInfoStats, handleFactionInfoDone } from '../commands/Aggregate/Faction/infoHandlers.js';
 import { handleFactionInfoEdit, handleFactionEditModal } from '../commands/Aggregate/Faction/editHandlers.js';
-import { handleViewRolesUpdate } from '../commands/Aggregate/Faction/roleUpdateHandlers.js';
-import { handleViewMembersUpdate, handleViewMembersPage } from '../commands/Aggregate/Faction/viewMembersUpdateHandlers.js';
-import { handleFactionPickPage, handleFactionPickView } from '../commands/Aggregate/Faction/factionPickHandlers.js';
 import { handleFactionListPage, handleFactionListInfo } from '../commands/Aggregate/Faction/listHandlers.js';
-import { handleRemoveMembersPage, handleRemoveMembersRemove, handleRemoveMembersConfirm, handleRemoveMembersCancel } from '../commands/Aggregate/Faction/removeMembersHandlers.js';
 import { handleHelpPage } from '../commands/TopLevel/Utility/help.js';
 import { handleFactionDeletePage, handleFactionDeletePick, handleFactionDeleteConfirm, handleFactionDeleteCancel } from '../commands/Aggregate/Faction/deleteHandlers.js';
 import {
@@ -44,7 +40,8 @@ import {
     handleAssignGroupPage, handleAssignGroupPick, handleAssignCharacterPage, handleAssignCharacterPick, handleAssignRankPage, handleAssignRankPick,
 } from '../core/groups/assign.js';
 import { handleProgressionMemberPage, handleProgressionMemberPick, handleProgressionRankPage, handleProgressionRankPick } from '../core/groups/progression.js';
-import { handleRemovePage, handleRemovePick, handleRemoveConfirm, handleRemoveCancel } from '../core/groups/remove.js';
+import { handlePublicViewPage, handlePublicViewPost, handlePublicViewUpdate, handlePublicViewMemberPage } from '../core/groups/publicViews.js';
+import { handleRemovePage, handleRemovePick, handleRemoveConfirm, handleRemoveCancel, handleRemoveBrowseGroupPage, handleRemoveBrowseList } from '../core/groups/remove.js';
 
 type AnyComponentInteraction =
     | MessageComponentInteraction
@@ -81,15 +78,6 @@ export const buttonHandlers: ComponentHandler[] = [
     { prefix: 'faction_info_stats:',      handler: i => handleFactionInfoStats(i as ButtonInteraction) },
     { prefix: 'faction_info_done:',        handler: i => handleFactionInfoDone(i as ButtonInteraction) },
     { prefix: 'faction_info_edit:',        handler: i => handleFactionInfoEdit(i as ButtonInteraction) },
-    { prefix: 'faction_viewroles_update:', handler: i => handleViewRolesUpdate(i as ButtonInteraction) },
-    { prefix: 'faction_viewmembers_update:', handler: i => handleViewMembersUpdate(i as ButtonInteraction) },
-    { prefix: 'faction_viewmembers_page:',   handler: i => handleViewMembersPage(i as ButtonInteraction) },
-    { prefix: 'faction_removemembers_page:',    handler: i => handleRemoveMembersPage(i as ButtonInteraction) },
-    { prefix: 'faction_removemembers_remove:',  handler: i => handleRemoveMembersRemove(i as ButtonInteraction) },
-    { prefix: 'faction_removemembers_confirm:', handler: i => handleRemoveMembersConfirm(i as ButtonInteraction) },
-    { prefix: 'faction_removemembers_cancel',   handler: i => handleRemoveMembersCancel(i as ButtonInteraction) },
-    { prefix: 'faction_pick_page:', handler: i => handleFactionPickPage(i as ButtonInteraction) },
-    { prefix: 'faction_pick_view:', handler: i => handleFactionPickView(i as ButtonInteraction) },
     { prefix: 'faction_list_page:', handler: i => handleFactionListPage(i as ButtonInteraction) },
     { prefix: 'faction_list_info:', handler: i => handleFactionListInfo(i as ButtonInteraction) },
     { prefix: 'help_page:',       handler: i => handleHelpPage(i as ButtonInteraction) },
@@ -150,6 +138,13 @@ export const buttonHandlers: ComponentHandler[] = [
     { prefix: 'pd_mem:',      handler: i => handleProgressionMemberPick(i as ButtonInteraction) },
     { prefix: 'pd_topage:',   handler: i => handleProgressionRankPage(i as ButtonInteraction) },
     { prefix: 'pd_to:',       handler: i => handleProgressionRankPick(i as ButtonInteraction) },
+    { prefix: 'pv_page:',     handler: i => handlePublicViewPage(i as ButtonInteraction) },
+    { prefix: 'pv_post:',     handler: i => handlePublicViewPost(i as ButtonInteraction) },
+    { prefix: 'pv_upd:',      handler: i => handlePublicViewUpdate(i as ButtonInteraction) },
+    { prefix: 'pv_mpage:',    handler: i => handlePublicViewMemberPage(i as ButtonInteraction) },
+    { prefix: 'rm_grppage:',  handler: i => handleRemoveBrowseGroupPage(i as ButtonInteraction) },
+    { prefix: 'rm_grp:',      handler: i => handleRemoveBrowseList(i as ButtonInteraction) },
+    { prefix: 'rm_list:',     handler: i => handleRemoveBrowseList(i as ButtonInteraction) },
     { prefix: 'rm_page:',     handler: i => handleRemovePage(i as ButtonInteraction) },
     { prefix: 'rm_mem:',      handler: i => handleRemovePick(i as ButtonInteraction) },
     { prefix: 'rm_ok:',       handler: i => handleRemoveConfirm(i as ButtonInteraction) },

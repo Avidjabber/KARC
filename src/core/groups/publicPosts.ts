@@ -1,17 +1,23 @@
 import { Client } from 'discord.js';
+import { GroupKind } from './adapter.js';
 
-export type PublicPostKind = 'viewroles' | 'viewmembers';
+export type PublicView = 'ranks' | 'members';
 
-// How far back to look for a faction's previous post — one fetch, Discord's per-request maximum.
+// How far back to look for a group's previous post — one fetch, Discord's per-request maximum.
 const SCAN_LIMIT = 100;
 
+/** The custom id of a public post's Update button — also how the post is recognised later. */
+export function updateButtonId(kind: GroupKind, view: PublicView, groupId: string): string {
+    return `pv_upd:${kind}:${view}:${groupId}`;
+}
+
 /**
- * Deletes this faction's earlier posts of the same kind in the channel, leaving `keepMessageId` (the new post).
- * Posts are recognised by their Update button, whose custom id carries the faction id — so this needs no
+ * Deletes this group's earlier posts of the same view in the channel, leaving `keepMessageId` (the new post).
+ * Posts are recognised by their Update button, whose custom id carries the group id — so this needs no
  * stored state and survives bot restarts. Only the last SCAN_LIMIT messages are checked.
  */
-export async function replacePublicPost(client: Client, kind: PublicPostKind, channelId: string, factionId: string, keepMessageId: string): Promise<void> {
-    const marker = `"custom_id":"faction_${kind}_update:${factionId}"`;
+export async function replacePublicPost(client: Client, kind: GroupKind, view: PublicView, channelId: string, groupId: string, keepMessageId: string): Promise<void> {
+    const marker = `"custom_id":"${updateButtonId(kind, view, groupId)}"`;
 
     try {
         const ch = await client.channels.fetch(channelId);

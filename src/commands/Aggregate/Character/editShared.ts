@@ -54,7 +54,9 @@ export function createNewSession(guildId: string, userId: string): { sessionId: 
 }
 
 export function startEditSession(character: CharacterWithLookups): { sessionId: string; session: EditSession } {
-    const sessionId = character.id;
+    // A fresh id per session (not the character id) so two people editing the same character at once — e.g. its
+    // owner and an Administrator — each keep their own draft instead of overwriting one another's.
+    const sessionId = randomUUID();
     const session: EditSession = {
         mode:        'edit',
         guildId:     character.guildId,

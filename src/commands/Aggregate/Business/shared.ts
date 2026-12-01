@@ -1,16 +1,11 @@
 import { colors } from '../../../core/colors.js';
-import { isServerAdmin } from '../../../core/permissions.js';
+import { Caller, getGroupAccess } from '../../../core/groups/access.js';
+import { businessAdapter, Group } from '../../../core/groups/adapter.js';
 import { db } from '../../../db/index.js';
 
-export type BusinessCaller = Parameters<typeof isServerAdmin>[0] & { user: { id: string } };
-
-/** Server admins, the owner, and employees holding a Can Manage Business role may edit a business and open or close it. */
-export async function canManageBusiness(business: { id: string; ownerId: string }, caller: BusinessCaller): Promise<boolean> {
-    if (isServerAdmin(caller) || business.ownerId === caller.user.id) return true;
-    const manager = await db.businessEmployee.findFirst({
-        where: { businessId: business.id, userId: caller.user.id, businessRole: { canManageBusiness: true } },
-    });
-    return !!manager;
+/** Full access to the business (Administrator, owner, or a Can Manage Business rank) is needed to edit it or open/close it. */
+export async function canManageBusiness(business: Group, caller: Caller): Promise<boolean> {
+    return (await getGroupAccess(businessAdapter, business, caller))?.full === true;
 }
 
 export const NO_MANAGE_PERMISSION = 'Only the business owner or employees with Can Manage Business can do this.';

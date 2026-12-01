@@ -54,7 +54,7 @@ const PAGES: HelpPage[] = [
         body: [
             'Promotions define the path members climb. In the ranks panel, open a rank and press **Promotions**, then **Add** each rank it can be promoted to.',
             'Repeat for each step of the ladder, e.g. *Acolyte → Priest → Moon Bishop*. Then `promote` and `demote` move a character one step along the path — if the path branches, you pick which rank.',
-            '-# View a faction\'s ladder as a chart with `/faction viewroles`.',
+            '-# Post the ladder as a chart with `/faction viewranks` or `/business viewranks`, and everyone holding a rank with `viewmembers`.',
         ],
     },
     {
@@ -72,7 +72,7 @@ const PAGES: HelpPage[] = [
         title: 'Managing Members and Other Commands',
         body: [
             '**Move characters along their path** — `/faction promote`, `/faction demote`, `/business promote`, `/business demote`',
-            '**Remove characters** — `/faction removemembers` lists a faction\'s members to remove; `/business fire @user` removes one of a member\'s employees. The character itself is kept.',
+            '**Remove characters** — browse a group with `/faction removemembers` or `/business removeemployees`, or start from a person with `/faction remove @user` or `/business fire @user`. The character itself is kept.',
             '**Clean up characters** — `/character purge` *(Administrators only)*\n'
             + 'Lists every character in the server. Press **Delete** beside one, then confirm, to remove it from its factions and businesses and delete it permanently.',
             '**Other commands**\n'

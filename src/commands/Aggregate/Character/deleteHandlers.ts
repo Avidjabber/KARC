@@ -33,6 +33,12 @@ export async function handleCharacterDeletePick(interaction: ButtonInteraction):
                     factionRole: { select: { name: true } },
                 },
             },
+            businessEmployment: {
+                include: {
+                    business:     { select: { name: true } },
+                    businessRole: { select: { name: true } },
+                },
+            },
         },
     });
 

@@ -208,7 +208,7 @@ const BACKGROUNDS: Record<GraphTheme, Background> = {
     void: { label: 'Void', description: 'Faint spiral fading into darkness', base: '#0E0E10', draw: drawVoidBackground },
 };
 
-// Picker metadata, in display order — new themes show up in the faction-create modal automatically
+// Picker metadata, in display order — new themes show up in the faction/business create modals automatically
 export const GRAPH_THEME_OPTIONS = (Object.keys(BACKGROUNDS) as GraphTheme[]).map(value => ({
     value,
     label:       BACKGROUNDS[value].label,
@@ -266,7 +266,7 @@ function fitText(ctx: SKRSContext2D, text: string, maxW: number): string {
 
 export function buildRoleGraphBuffer(
     roles:     GraphRole[],
-    factionName: string,
+    groupName: string,
     theme:     GraphTheme = DEFAULT_GRAPH_THEME,
 ): Buffer {
     if (roles.length === 0) {
@@ -278,7 +278,7 @@ export function buildRoleGraphBuffer(
         x.font = '14px sans-serif';
         x.textAlign = 'center';
         x.textBaseline = 'middle';
-        x.fillText('No roles defined.', 160, 40);
+        x.fillText('No ranks defined.', 160, 40);
         return c.toBuffer('image/png');
     }
 
@@ -350,7 +350,7 @@ export function buildRoleGraphBuffer(
     const ctx    = canvas.getContext('2d');
 
     // Background decor (theme-specific)
-    drawBackground(ctx, canvasW, canvasH, factionName, theme);
+    drawBackground(ctx, canvasW, canvasH, groupName, theme);
 
     // Title
     ctx.globalAlpha  = 1;
@@ -358,7 +358,7 @@ export function buildRoleGraphBuffer(
     ctx.font         = 'bold 15px sans-serif';
     ctx.textAlign    = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${factionName} — Roles`, canvasW / 2, PAD_TOP / 2);
+    ctx.fillText(`${groupName} — Ranks`, canvasW / 2, PAD_TOP / 2);
 
     // Edges (drawn before nodes so nodes render on top)
     for (const role of roles) {

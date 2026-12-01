@@ -20,7 +20,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
             {
                 type:        18,
                 label:       'Background Theme',
-                description: 'Decor behind the role graph image',
+                description: 'Decor behind the rank chart',
                 component:   {
                     type:      21,
                     custom_id: 'background_theme',

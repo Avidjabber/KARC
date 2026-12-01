@@ -28,7 +28,7 @@ export const data = new SlashCommandBuilder()
     .addSubcommand(sub =>
         sub
             .setName('list')
-            .setDescription('List your characters and where they hold roles'),
+            .setDescription('List your characters and the ranks they hold'),
     )
     .addSubcommand(sub =>
         sub

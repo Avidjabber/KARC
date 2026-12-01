@@ -3,14 +3,24 @@ import { colors } from '../../../core/colors.js';
 import { buildPickList } from '../../../core/pagination.js';
 import { db } from '../../../db/index.js';
 
-export function buildDeleteConfirmation(character: {
+type DeletableCharacter = {
     id: string;
     name: string;
     factionMemberships: Array<{ faction: { name: string }; factionRole: { name: string } }>;
-}): object {
-    const warning = character.factionMemberships.length > 0
-        ? `\n-# This will also remove them from: ${character.factionMemberships.map(m => `**${m.factionRole.name}** in **${m.faction.name}**`).join(', ')} (Discord roles included).`
-        : '';
+    businessEmployment: Array<{ business: { name: string }; businessRole: { name: string } }>;
+};
+
+/** "Rank in Group" for every faction and business rank the character holds. */
+function heldRanks(character: DeletableCharacter): string[] {
+    return [
+        ...character.factionMemberships.map(m => `**${m.factionRole.name}** in **${m.faction.name}**`),
+        ...character.businessEmployment.map(e => `**${e.businessRole.name}** at **${e.business.name}**`),
+    ];
+}
+
+export function buildDeleteConfirmation(character: DeletableCharacter): object {
+    const held    = heldRanks(character);
+    const warning = held.length > 0 ? `\n-# This will also remove them from: ${held.join(', ')} (Discord roles included).` : '';
 
     return {
         type:       17,
@@ -24,7 +34,7 @@ export function buildDeleteConfirmation(character: {
     };
 }
 
-/** The caller's own characters in this server, with the faction roles deleting them would drop. */
+/** The caller's own characters in this server, with the faction and business ranks deleting them would drop. */
 export function fetchDeletableCharacters(guildId: string, userId: string) {
     return db.character.findMany({
         where:   { guildId, userId },
@@ -36,15 +46,21 @@ export function fetchDeletableCharacters(guildId: string, userId: string) {
                     factionRole: { select: { name: true } },
                 },
             },
+            businessEmployment: {
+                include: {
+                    business:     { select: { name: true } },
+                    businessRole: { select: { name: true } },
+                },
+            },
         },
     });
 }
 
-export function buildDeletePickList(characters: Array<{ id: string; name: string; factionMemberships: unknown[] }>, page: number): unknown[] {
+export function buildDeletePickList(characters: DeletableCharacter[], page: number): unknown[] {
     return buildPickList({
         header: '## Delete a Character\n-# Choose which of your characters to delete.',
         items:  characters.map(c => ({
-            text:     `### ${c.name}\n-# ${c.factionMemberships.length > 0 ? `${c.factionMemberships.length} role(s)` : 'No roles'}`,
+            text:     `### ${c.name}\n-# ${heldRanks(c).length > 0 ? `${heldRanks(c).length} rank(s)` : 'No ranks'}`,
             customId: `character_delete_pick:${c.id}`,
             label:    'Delete',
             style:    4,

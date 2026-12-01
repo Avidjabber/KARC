@@ -7,7 +7,7 @@ export const data = new SlashCommandBuilder()
     .addSubcommand(sub =>
         sub
             .setName('exportfaction')
-            .setDescription('Export a faction (roles, progressions, members) to an Excel file')
+            .setDescription('Export a faction (ranks, promotions, members) to an Excel file')
             .addStringOption(opt =>
                 opt
                     .setName('code_name')

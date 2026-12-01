@@ -1,19 +1,12 @@
 import { DEFAULT_GRAPH_THEME, GRAPH_THEME_OPTIONS, isGraphTheme } from '../../../core/roleGraph.js';
-import { isServerAdmin } from '../../../core/permissions.js';
-import { db } from '../../../db/index.js';
+import { Caller, getGroupAccess } from '../../../core/groups/access.js';
+import { factionAdapter, Group } from '../../../core/groups/adapter.js';
 
 type EditableFaction = { id: string; name: string; codeName: string; backgroundTheme: string };
 
-/** Server admins, the owner, and members holding a Can Manage Faction role may edit a faction's settings. */
-export async function canEditFaction(
-    faction:       { id: string; ownerId: string },
-    interaction: Parameters<typeof isServerAdmin>[0] & { user: { id: string } },
-): Promise<boolean> {
-    if (isServerAdmin(interaction) || faction.ownerId === interaction.user.id) return true;
-    const manager = await db.factionRoleMember.findFirst({
-        where: { factionId: faction.id, userId: interaction.user.id, factionRole: { canManageFaction: true } },
-    });
-    return !!manager;
+/** Full access to the faction (Administrator, owner, or a Can Manage Faction rank) is needed to edit its settings. */
+export async function canEditFaction(faction: Group, caller: Caller): Promise<boolean> {
+    return (await getGroupAccess(factionAdapter, faction, caller))?.full === true;
 }
 
 export function buildFactionEditModal(faction: EditableFaction): object {
@@ -36,7 +29,7 @@ export function buildFactionEditModal(faction: EditableFaction): object {
             {
                 type:        18,
                 label:       'Background Theme',
-                description: 'Decor behind the role graph image',
+                description: 'Decor behind the rank chart',
                 component:   {
                     type:      21,
                     custom_id: 'background_theme',

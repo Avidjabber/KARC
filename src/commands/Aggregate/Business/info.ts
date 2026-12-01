@@ -1,5 +1,6 @@
 import { ChatInputCommandInteraction, Collection, Guild, GuildMember, MessageFlags } from 'discord.js';
 import { buildPagedPanel, paginate } from '../../../core/pagination.js';
+import { DEFAULT_GRAPH_THEME, GRAPH_THEME_OPTIONS } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
 import { errorComponents, findBusinessByCode, statusLabel } from './shared.js';
 
@@ -29,10 +30,11 @@ export async function buildBusinessInfoComponents(guild: Guild, business: InfoBu
     const userIds = [...new Set([business.ownerId, ...pageEmployees.map(e => e.userId)])];
     const fetched: Collection<string, GuildMember> = await guild.members.fetch({ user: userIds }).catch(() => new Collection<string, GuildMember>());
     const handle = (id: string) => fetched.get(id)?.displayName ?? id;
+    const theme  = GRAPH_THEME_OPTIONS.find(o => o.value === business.backgroundTheme) ?? GRAPH_THEME_OPTIONS.find(o => o.value === DEFAULT_GRAPH_THEME)!;
 
     const inner: unknown[] = [
         { type: 10, content: `## ${business.name}` },
-        { type: 10, content: `-# ${business.codeName} — ${handle(business.ownerId)}\n**Status:** ${statusLabel(business.isOpen)}` },
+        { type: 10, content: `-# ${business.codeName} — ${handle(business.ownerId)} · Theme: ${theme.label}\n**Status:** ${statusLabel(business.isOpen)}` },
         { type: 14, divider: true },
     ];
 

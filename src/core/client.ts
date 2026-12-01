@@ -11,7 +11,6 @@ export interface CommandModule {
     execute: (interaction: unknown) => Promise<void>;
     usesModal?: boolean;
     modalSubcommands?: Set<string>;
-    publicSubcommands?: Set<string>;
 }
 
 export const client = new Client({

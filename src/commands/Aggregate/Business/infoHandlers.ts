@@ -2,6 +2,7 @@ import { ButtonInteraction, MessageFlags, ModalSubmitInteraction } from 'discord
 import { colors } from '../../../core/colors.js';
 import { validateDisplayName, validateCodeName, FILTER_MESSAGES } from '../../../core/contentFilter.js';
 import { extractField } from '../../../core/modalUtils.js';
+import { isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
 import { buildBusinessModal } from './create.js';
 import { buildBusinessInfoComponents, fetchInfoBusiness } from './info.js';
@@ -105,8 +106,10 @@ export async function handleBusinessEditModal(interaction: ModalSubmitInteractio
         return;
     }
 
-    const name     = nameResult.value;
-    const codeName = codeNameResult.value;
+    const name            = nameResult.value;
+    const codeName        = codeNameResult.value;
+    const rawTheme        = extractField(interaction, 'background_theme');
+    const backgroundTheme = isGraphTheme(rawTheme) ? rawTheme : business.backgroundTheme;
 
     if (!name || !codeName) {
         await replyError(interaction, 'Both Display Name and Code Name are required.');
@@ -114,7 +117,7 @@ export async function handleBusinessEditModal(interaction: ModalSubmitInteractio
     }
 
     try {
-        await db.business.update({ where: { id: businessId }, data: { name, codeName } });
+        await db.business.update({ where: { id: businessId }, data: { name, codeName, backgroundTheme } });
     } catch (err) {
         const isPrismaUnique = (err as { code?: string }).code === 'P2002';
         if (!isPrismaUnique) console.error('[handleBusinessEditModal]', err);

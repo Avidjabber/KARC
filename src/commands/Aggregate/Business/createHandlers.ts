@@ -2,6 +2,7 @@ import { MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { validateDisplayName, validateCodeName, FILTER_MESSAGES } from '../../../core/contentFilter.js';
 import { extractField } from '../../../core/modalUtils.js';
+import { DEFAULT_GRAPH_THEME, isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
 import { errorComponents } from './shared.js';
 
@@ -23,6 +24,8 @@ export async function handleBusinessCreateModal(interaction: ModalSubmitInteract
 
     const name     = nameResult.value;
     const codeName = codeNameResult.value;
+    const rawTheme = extractField(interaction, 'background_theme');
+    const backgroundTheme = isGraphTheme(rawTheme) ? rawTheme : DEFAULT_GRAPH_THEME;
 
     if (!name || !codeName) {
         await interaction.reply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2, components: errorComponents('Both Display Name and Code Name are required.') } as never);
@@ -54,7 +57,7 @@ export async function handleBusinessCreateModal(interaction: ModalSubmitInteract
 
     let business;
     try {
-        business = await db.business.create({ data: { codeName, name, ownerId: userId, guildId, discordRoleId } });
+        business = await db.business.create({ data: { codeName, name, ownerId: userId, guildId, discordRoleId, backgroundTheme } });
     } catch (err) {
         if (!synced) await guild.roles.delete(discordRoleId, 'KARC: rolling back after DB error').catch(() => null);
 

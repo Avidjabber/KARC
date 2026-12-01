@@ -11,8 +11,9 @@ export type Group = {
     guildId:       string;
     name:          string;
     codeName:      string;
-    ownerId:       string;
-    discordRoleId: string | null;
+    ownerId:         string;
+    discordRoleId:   string | null;
+    backgroundTheme: string;  // decor behind the rank chart
 };
 
 export type Rank = {
@@ -79,6 +80,8 @@ export interface GroupAdapter {
     listUserRanks(groupId: string, userId: string): Promise<Rank[]>;
     /** Every membership in the group. */
     listGroupMemberships(groupId: string): Promise<Membership[]>;
+    /** Every membership in the group with its character and rank, highest rank first, then by character name. */
+    listGroupMembers(groupId: string): Promise<MembershipDetail[]>;
     createMembership(groupId: string, rankId: string, characterId: string, userId: string): Promise<void>;
     moveMembership(id: string, rankId: string): Promise<void>;
     deleteMemberships(ids: string[]): Promise<void>;
@@ -187,6 +190,14 @@ export const factionAdapter: GroupAdapter = {
     listGroupMemberships: async groupId => {
         const rows = await db.factionRoleMember.findMany({ where: { factionId: groupId } });
         return rows.map(m => ({ id: m.id, groupId: m.factionId, rankId: m.factionRoleId, characterId: m.characterId, userId: m.userId }));
+    },
+    listGroupMembers: async groupId => {
+        const rows = await db.factionRoleMember.findMany({
+            where:   { factionId: groupId },
+            include: factionMemberInclude,
+            orderBy: [{ factionRole: { position: 'desc' } }, { character: { name: 'asc' } }, { id: 'asc' }],
+        });
+        return rows.map(fromFactionMember);
     },
     createMembership: async (groupId, rankId, characterId, userId) => {
         await db.factionRoleMember.create({ data: { factionId: groupId, factionRoleId: rankId, characterId, userId } });
@@ -298,6 +309,14 @@ export const businessAdapter: GroupAdapter = {
     listGroupMemberships: async groupId => {
         const rows = await db.businessEmployee.findMany({ where: { businessId: groupId } });
         return rows.map(e => ({ id: e.id, groupId: e.businessId, rankId: e.businessRoleId, characterId: e.characterId, userId: e.userId }));
+    },
+    listGroupMembers: async groupId => {
+        const rows = await db.businessEmployee.findMany({
+            where:   { businessId: groupId },
+            include: businessEmployeeInclude,
+            orderBy: [{ businessRole: { position: 'desc' } }, { character: { name: 'asc' } }, { id: 'asc' }],
+        });
+        return rows.map(fromBusinessEmployee);
     },
     createMembership: async (groupId, rankId, characterId, userId) => {
         await db.businessEmployee.create({ data: { businessId: groupId, businessRoleId: rankId, characterId, userId } });

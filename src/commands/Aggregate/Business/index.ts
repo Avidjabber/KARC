@@ -9,7 +9,8 @@ import { businessAdapter } from '../../../core/groups/adapter.js';
 import { executeAssign } from '../../../core/groups/assign.js';
 import { executeProgression } from '../../../core/groups/progression.js';
 import { executeRanks } from '../../../core/groups/ranksPanel.js';
-import { executeRemove } from '../../../core/groups/remove.js';
+import { executePublicView } from '../../../core/groups/publicViews.js';
+import { executeBrowseRemove, executeRemove } from '../../../core/groups/remove.js';
 
 export const data = new SlashCommandBuilder()
     .setName('business')
@@ -70,6 +71,16 @@ export const data = new SlashCommandBuilder()
     )
     .addSubcommand(sub =>
         sub
+            .setName('viewranks')
+            .setDescription('Post the rank chart of a business in this channel'),
+    )
+    .addSubcommand(sub =>
+        sub
+            .setName('viewmembers')
+            .setDescription('Post the staff list of a business in this channel'),
+    )
+    .addSubcommand(sub =>
+        sub
             .setName('ranks')
             .setDescription('Create and edit a business\'s ranks, permissions, and promotions'),
     )
@@ -108,6 +119,11 @@ export const data = new SlashCommandBuilder()
     )
     .addSubcommand(sub =>
         sub
+            .setName('removeemployees')
+            .setDescription('Browse the employees of a business and remove characters from it'),
+    )
+    .addSubcommand(sub =>
+        sub
             .setName('transferownership')
             .setDescription('Transfer ownership of a business to another server member')
             .addStringOption(opt =>
@@ -138,11 +154,14 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     if (sub === 'list')              return businessList(interaction);
     if (sub === 'open')              return businessStatus(interaction, true);
     if (sub === 'close')             return businessStatus(interaction, false);
+    if (sub === 'viewranks')         return executePublicView(businessAdapter, interaction, 'ranks');
+    if (sub === 'viewmembers')       return executePublicView(businessAdapter, interaction, 'members');
     if (sub === 'ranks')             return executeRanks(businessAdapter, interaction);
     if (sub === 'hire')              return executeAssign(businessAdapter, interaction);
     if (sub === 'promote')           return executeProgression(businessAdapter, interaction, 'up');
     if (sub === 'demote')            return executeProgression(businessAdapter, interaction, 'down');
     if (sub === 'fire')              return executeRemove(businessAdapter, interaction);
+    if (sub === 'removeemployees')   return executeBrowseRemove(businessAdapter, interaction);
     if (sub === 'transferownership') return businessTransferOwnership(interaction);
     if (sub === 'delete')            return businessDelete(interaction);
 }

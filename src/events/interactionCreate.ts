@@ -50,18 +50,15 @@ export default async function interactionCreate(
         // ── Auto-defer ───────────────────────────────────────────────────────
         const subcommandName = interaction.options.getSubcommand(false);
         const subUsesModal   = subcommandName && command.modalSubcommands?.has(subcommandName);
-        const subIsPublic    = subcommandName && command.publicSubcommands?.has(subcommandName);
 
         if (!command.usesModal && !subUsesModal) {
             const deferContainer = new ContainerBuilder()
                 .addTextDisplayComponents(
                     new TextDisplayBuilder().setContent('-# Loading...'),
                 );
-            const flags = subIsPublic
-                ? MessageFlags.IsComponentsV2
-                : MessageFlags.Ephemeral | MessageFlags.IsComponentsV2;
+            // Every command's first reply is ephemeral; public posts go out as follow-ups (see core/groups/publicViews.ts).
             await interaction.reply({
-                flags,
+                flags:      MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
                 components: [deferContainer],
             });
         }
