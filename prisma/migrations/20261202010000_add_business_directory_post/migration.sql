@@ -1,6 +1,3 @@
--- A short summary of what the business provides (optional, up to 300 characters)
-ALTER TABLE "Business" ADD COLUMN "services" TEXT;
-
 -- Where /business directory has been posted, so status and services changes can redraw every directory
 -- CreateTable
 CREATE TABLE "BusinessDirectoryPost" (
