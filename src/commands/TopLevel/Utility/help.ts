@@ -22,14 +22,14 @@ const PAGES: HelpPage[] = [
         ],
     },
     {
-        label: '1 · Group',
+        label: '1 · Create',
         title: 'Step 1 — Create a Faction or Business',
         body: [
             'Run `/faction create` or `/business create` and fill in:\n'
             + '• **Display Name** — how it is shown, e.g. *Lunar Clergy*\n'
             + '• **Code Name** — a short ID unique in this server, using lowercase letters, numbers, and underscores, e.g. `lunar_clergy`',
             'You become its **owner**. KARC also creates a Discord role with its name (or links an existing one with the same name) — every member or employee gets it.',
-            'Businesses also have a status: they start **closed** — use `/business open` and `/business close`.',
+            'Businesses also have a status — they start **closed**; use `/business open` and `/business close` — and an optional **Services** summary (up to 300 characters) of what they provide, shown on `/business info`.',
             '-# Find code names any time with `/faction list` or `/business list`.',
         ],
     },
@@ -62,7 +62,7 @@ const PAGES: HelpPage[] = [
         title: 'Step 4 — Create Characters and Add Them',
         body: [
             '**Create a character**\nEach member runs `/character create`, sets a **Name** using its **Edit** button, then presses **Done**. **Bio**, **Career**, and **Residence** are optional.',
-            '**Add a character to a rank**\nRun `/faction assign @user` or `/business hire @user`, then pick the faction or business, which of their characters, and the rank. They receive the rank\'s Discord role and the group\'s Discord role.',
+            '**Add a character to a rank**\nRun `/faction assign @user` or `/business hire @user`, then pick the faction or business, which of their characters, and the rank. They receive the rank\'s Discord role and the faction or business\'s Discord role.',
             'A character holds one rank per faction or business. Assigning a faction character again moves them to the new rank; a business character already employed must be promoted or demoted instead.',
             '-# Needs ownership, Can Manage Faction / Business, or Can Manage Assignments / Employees for ranks below your own.',
         ],
@@ -72,13 +72,13 @@ const PAGES: HelpPage[] = [
         title: 'Managing Members and Other Commands',
         body: [
             '**Move characters along their path** — `/faction promote`, `/faction demote`, `/business promote`, `/business demote`',
-            '**Remove characters** — browse a group with `/faction removemembers` or `/business removeemployees`, or start from a person with `/faction remove @user` or `/business fire @user`. The character itself is kept.',
+            '**Remove characters** — browse a faction or business with `/faction removemembers` or `/business removeemployees`, or start from a person with `/faction remove @user` or `/business fire @user`. The character itself is kept.',
             '**Clean up characters** — `/character purge` *(Administrators only)*\n'
             + 'Lists every character in the server. Press **Delete** beside one, then confirm, to remove it from its factions and businesses and delete it permanently.',
             '**Other commands**\n'
             + '• **Characters** — `/character edit`, `/character list`, `/character info`, `/character delete`\n'
             + '• **Factions** — `/faction info`, `/faction viewmembers`, `/faction transferownership`, `/faction delete`\n'
-            + '• **Businesses** — `/business info`, `/business transferownership`, `/business delete`\n'
+            + '• **Businesses** — `/business directory` (a live public list of every business, whether it is open, and its services), `/business info`, `/business transferownership`, `/business delete`\n'
             + '• **Admin** — `/admin sync` *(Administrators)* re-links faction, business, career, and residence Discord roles\n'
             + '• **Data** — `/data exportfaction` and `/data exportbusiness` export a faction or business to an Excel file',
             '-# Removing a member or character only drops Discord roles that none of the owner\'s other characters still hold.',

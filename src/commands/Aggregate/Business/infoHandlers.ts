@@ -1,12 +1,14 @@
 import { ButtonInteraction, MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { colors } from '../../../core/colors.js';
+import { refreshBusinessDirectories } from '../../../core/businessDirectory.js';
 import { validateDisplayName, validateCodeName, FILTER_MESSAGES } from '../../../core/contentFilter.js';
+import { renameTagRole } from '../../../core/groups/discord.js';
 import { extractField } from '../../../core/modalUtils.js';
 import { isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
 import { buildBusinessModal } from './create.js';
 import { buildBusinessInfoComponents, buildBusinessStatsComponents, fetchInfoBusiness } from './info.js';
-import { canManageBusiness, errorComponents, NO_MANAGE_PERMISSION } from './shared.js';
+import { canManageBusiness, errorComponents, NO_MANAGE_PERMISSION, parseServices } from './shared.js';
 
 const GONE = 'This business no longer exists.';
 
@@ -53,6 +55,9 @@ export async function handleBusinessInfoStatus(interaction: ButtonInteraction): 
             ? await buildBusinessInfoComponents(interaction.guild!, updated, parseInt(pageStr ?? '0', 10))
             : errorComponents(GONE),
     } as never);
+
+    // Redraw every business directory in the server (best-effort, after replying)
+    void refreshBusinessDirectories(interaction.client, interaction.guildId!);
 }
 
 // customId: business_info_stats:<businessId>
@@ -127,13 +132,19 @@ export async function handleBusinessEditModal(interaction: ModalSubmitInteractio
     const rawTheme        = extractField(interaction, 'background_theme');
     const backgroundTheme = isGraphTheme(rawTheme) ? rawTheme : business.backgroundTheme;
 
+    const services = parseServices(extractField(interaction, 'services'));
+    if ('error' in services) {
+        await replyError(interaction, services.error);
+        return;
+    }
+
     if (!name || !codeName) {
         await replyError(interaction, 'Both Display Name and Code Name are required.');
         return;
     }
 
     try {
-        await db.business.update({ where: { id: businessId }, data: { name, codeName, backgroundTheme } });
+        await db.business.update({ where: { id: businessId }, data: { name, codeName, backgroundTheme, services: services.value } });
     } catch (err) {
         const isPrismaUnique = (err as { code?: string }).code === 'P2002';
         if (!isPrismaUnique) console.error('[handleBusinessEditModal]', err);
@@ -144,17 +155,7 @@ export async function handleBusinessEditModal(interaction: ModalSubmitInteractio
     }
 
     // Keep the linked Discord business tag in step with the display name
-    let warning: string | null = null;
-    if (name !== business.name && business.discordRoleId) {
-        try {
-            const discordRole = await interaction.guild!.roles.fetch(business.discordRoleId);
-            if (discordRole) await discordRole.edit({ name, reason: `KARC: business renamed from "${business.name}"` });
-            else warning = 'The business was updated, but its linked Discord business tag no longer exists.';
-        } catch (err) {
-            console.error('[handleBusinessEditModal] Discord role rename failed:', err);
-            warning = 'The business was updated, but the Discord business tag could not be renamed. Make sure the bot has Manage Roles permission.';
-        }
-    }
+    const warning = await renameTagRole(interaction.guild!, business.discordRoleId, business.name, name, 'business');
 
     // Refresh the info panel the Edit button lives on
     const updated = await fetchInfoBusiness(businessId);
@@ -173,4 +174,7 @@ export async function handleBusinessEditModal(interaction: ModalSubmitInteractio
     if (warning) {
         await interaction.followUp({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2, components: errorComponents(warning) } as never);
     }
+
+    // Redraw every business directory in the server (best-effort, after replying)
+    void refreshBusinessDirectories(interaction.client, interaction.guildId!);
 }

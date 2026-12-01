@@ -1,10 +1,12 @@
 import { MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { colors } from '../../../core/colors.js';
+import { refreshBusinessDirectories } from '../../../core/businessDirectory.js';
 import { validateDisplayName, validateCodeName, FILTER_MESSAGES } from '../../../core/contentFilter.js';
+import { findOrCreateRole } from '../../../core/groups/discord.js';
 import { extractField } from '../../../core/modalUtils.js';
 import { DEFAULT_GRAPH_THEME, isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
-import { errorComponents } from './shared.js';
+import { errorComponents, parseServices } from './shared.js';
 
 // customId: business_create_modal
 export async function handleBusinessCreateModal(interaction: ModalSubmitInteraction): Promise<void> {
@@ -27,6 +29,12 @@ export async function handleBusinessCreateModal(interaction: ModalSubmitInteract
     const rawTheme = extractField(interaction, 'background_theme');
     const backgroundTheme = isGraphTheme(rawTheme) ? rawTheme : DEFAULT_GRAPH_THEME;
 
+    const services = parseServices(extractField(interaction, 'services'));
+    if ('error' in services) {
+        await interaction.reply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2, components: errorComponents(services.error) } as never);
+        return;
+    }
+
     if (!name || !codeName) {
         await interaction.reply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2, components: errorComponents('Both Display Name and Code Name are required.') } as never);
         return;
@@ -35,17 +43,9 @@ export async function handleBusinessCreateModal(interaction: ModalSubmitInteract
     // Find an existing Discord role by name, or create one — the business-wide tag every employee gets.
     const guild = interaction.guild!;
     let discordRoleId: string;
-    let synced = false;
+    let synced: boolean;
     try {
-        await guild.roles.fetch();
-        const existing = guild.roles.cache.find(r => r.name === name);
-        if (existing) {
-            discordRoleId = existing.id;
-            synced        = true;
-        } else {
-            const created = await guild.roles.create({ name, reason: `KARC: business tag created for "${name}"` });
-            discordRoleId = created.id;
-        }
+        ({ id: discordRoleId, linked: synced } = await findOrCreateRole(guild, name, null, `KARC: business tag created for "${name}"`));
     } catch (err) {
         console.error('[handleBusinessCreateModal] Discord role error:', err);
         await interaction.reply({
@@ -57,7 +57,7 @@ export async function handleBusinessCreateModal(interaction: ModalSubmitInteract
 
     let business;
     try {
-        business = await db.business.create({ data: { codeName, name, ownerId: userId, guildId, discordRoleId, backgroundTheme } });
+        business = await db.business.create({ data: { codeName, name, ownerId: userId, guildId, discordRoleId, backgroundTheme, services: services.value } });
     } catch (err) {
         if (!synced) await guild.roles.delete(discordRoleId, 'KARC: rolling back after DB error').catch(() => null);
 
@@ -79,4 +79,7 @@ export async function handleBusinessCreateModal(interaction: ModalSubmitInteract
             components:   [{ type: 10, content: `## Business Created\n**${business.name}** (\`${business.codeName}\`) has been created. It starts out **closed** — open it with \`/business open\`.${note}` }],
         }],
     } as never);
+
+    // Redraw every business directory in the server (best-effort, after replying)
+    void refreshBusinessDirectories(interaction.client, interaction.guildId!);
 }

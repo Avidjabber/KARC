@@ -1,6 +1,7 @@
 import { MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { validateDisplayName, validateCodeName, FILTER_MESSAGES } from '../../../core/contentFilter.js';
+import { findOrCreateRole } from '../../../core/groups/discord.js';
 import { extractField } from '../../../core/modalUtils.js';
 import { DEFAULT_GRAPH_THEME, isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
@@ -44,20 +45,9 @@ export async function handleFactionCreateModal(interaction: ModalSubmitInteracti
     // applied to every member on top of their specific role tag.
     const guild = interaction.guild!;
     let discordRoleId: string;
-    let synced = false;
+    let synced: boolean;
     try {
-        await guild.roles.fetch();
-        const existing = guild.roles.cache.find(r => r.name === name);
-        if (existing) {
-            discordRoleId = existing.id;
-            synced        = true;
-        } else {
-            const created = await guild.roles.create({
-                name,
-                reason: `KARC: faction tag created for "${name}"`,
-            });
-            discordRoleId = created.id;
-        }
+        ({ id: discordRoleId, linked: synced } = await findOrCreateRole(guild, name, null, `KARC: faction tag created for "${name}"`));
     } catch (err) {
         console.error('[handleFactionCreateModal] Discord role error:', err);
         await interaction.reply({

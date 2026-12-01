@@ -3,14 +3,15 @@ import { execute as businessCreate } from './create.js';
 import { execute as businessInfo } from './info.js';
 import { execute as businessList } from './list.js';
 import { execute as businessStatus } from './status.js';
-import { execute as businessTransferOwnership } from './transferOwnership.js';
-import { execute as businessDelete } from './delete.js';
+import { execute as businessDirectory } from './directory.js';
 import { businessAdapter } from '../../../core/groups/adapter.js';
 import { executeAssign } from '../../../core/groups/assign.js';
+import { executeDeleteGroup } from '../../../core/groups/deleteGroup.js';
 import { executeProgression } from '../../../core/groups/progression.js';
 import { executeRanks } from '../../../core/groups/ranksPanel.js';
 import { executePublicView } from '../../../core/groups/publicViews.js';
 import { executeBrowseRemove, executeRemove } from '../../../core/groups/remove.js';
+import { executeTransfer } from '../../../core/groups/transfer.js';
 
 export const data = new SlashCommandBuilder()
     .setName('business')
@@ -35,6 +36,11 @@ export const data = new SlashCommandBuilder()
         sub
             .setName('list')
             .setDescription('List all businesses in this server and whether they are open'),
+    )
+    .addSubcommand(sub =>
+        sub
+            .setName('directory')
+            .setDescription('Post a live directory of every business, whether it is open, and its services'),
     )
     .addSubcommand(sub =>
         sub
@@ -152,6 +158,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     if (sub === 'create')            return businessCreate(interaction);
     if (sub === 'info')              return businessInfo(interaction);
     if (sub === 'list')              return businessList(interaction);
+    if (sub === 'directory')         return businessDirectory(interaction);
     if (sub === 'open')              return businessStatus(interaction, true);
     if (sub === 'close')             return businessStatus(interaction, false);
     if (sub === 'viewranks')         return executePublicView(businessAdapter, interaction, 'ranks');
@@ -162,6 +169,6 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     if (sub === 'demote')            return executeProgression(businessAdapter, interaction, 'down');
     if (sub === 'fire')              return executeRemove(businessAdapter, interaction);
     if (sub === 'removeemployees')   return executeBrowseRemove(businessAdapter, interaction);
-    if (sub === 'transferownership') return businessTransferOwnership(interaction);
-    if (sub === 'delete')            return businessDelete(interaction);
+    if (sub === 'transferownership') return executeTransfer(businessAdapter, interaction);
+    if (sub === 'delete')            return executeDeleteGroup(businessAdapter, interaction);
 }

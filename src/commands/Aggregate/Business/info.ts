@@ -4,8 +4,10 @@ import { DEFAULT_GRAPH_THEME, GRAPH_THEME_OPTIONS } from '../../../core/roleGrap
 import { db } from '../../../db/index.js';
 import { errorComponents, findBusinessByCode, statusLabel } from './shared.js';
 
-// Each employee is one text display, so Discord's 4000-char text cap is the constraint, not component count.
-const PAGE_SIZE = 20;
+// Each employee is one text display, so Discord's 4000-char text cap is the constraint, not component count:
+// header (~470, with 200-char name and code name) + services (up to SERVICES_MAX_CHARS + label) + 18 × 170 per
+// page stays under it.
+const PAGE_SIZE = 18;
 const ENTRY_MAX_LENGTH = 170;
 
 /** Loads a business with everything the info view needs, employees ordered by rank then character name. */
@@ -35,6 +37,7 @@ export async function buildBusinessInfoComponents(guild: Guild, business: InfoBu
     const inner: unknown[] = [
         { type: 10, content: `## ${business.name}` },
         { type: 10, content: `-# ${business.codeName} — ${handle(business.ownerId)} · Theme: ${theme.label}\n**Status:** ${statusLabel(business.isOpen)}` },
+        { type: 10, content: `**Services**\n${business.services ?? '*No services listed yet.*'}` },
         { type: 14, divider: true },
     ];
 

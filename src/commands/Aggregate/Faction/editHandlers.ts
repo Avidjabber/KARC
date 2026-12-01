@@ -1,6 +1,7 @@
 import { ButtonInteraction, MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { colors } from '../../../core/colors.js';
 import { validateDisplayName, validateCodeName, FILTER_MESSAGES } from '../../../core/contentFilter.js';
+import { renameTagRole } from '../../../core/groups/discord.js';
 import { extractField } from '../../../core/modalUtils.js';
 import { isGraphTheme } from '../../../core/roleGraph.js';
 import { db } from '../../../db/index.js';
@@ -81,17 +82,7 @@ export async function handleFactionEditModal(interaction: ModalSubmitInteraction
     }
 
     // Keep the linked Discord faction tag in step with the display name
-    let warning: string | null = null;
-    if (name !== faction.name && faction.discordRoleId) {
-        try {
-            const discordRole = await interaction.guild!.roles.fetch(faction.discordRoleId);
-            if (discordRole) await discordRole.edit({ name, reason: `KARC: faction renamed from "${faction.name}"` });
-            else warning = 'The faction was updated, but its linked Discord faction tag no longer exists — an Administrator can run `/admin sync` to recreate it.';
-        } catch (err) {
-            console.error('[handleFactionEditModal] Discord role rename failed:', err);
-            warning = 'The faction was updated, but the Discord faction tag could not be renamed. Make sure the bot has Manage Roles permission.';
-        }
-    }
+    const warning = await renameTagRole(interaction.guild!, faction.discordRoleId, faction.name, name, 'faction');
 
     // Refresh the info panel the Edit button lives on; fall back to a confirmation otherwise
     const updated = await fetchInfoFaction(factionId);

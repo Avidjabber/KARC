@@ -1,7 +1,8 @@
 import { ChatInputCommandInteraction } from 'discord.js';
 import { DEFAULT_GRAPH_THEME, GRAPH_THEME_OPTIONS, isGraphTheme } from '../../../core/roleGraph.js';
+import { SERVICES_MAX_CHARS } from './shared.js';
 
-export function buildBusinessModal(customId: string, title: string, current?: { name: string; codeName: string; backgroundTheme: string }): object {
+export function buildBusinessModal(customId: string, title: string, current?: { name: string; codeName: string; backgroundTheme: string; services: string | null }): object {
     const theme = current && isGraphTheme(current.backgroundTheme) ? current.backgroundTheme : DEFAULT_GRAPH_THEME;
     return {
         title,
@@ -17,6 +18,12 @@ export function buildBusinessModal(customId: string, title: string, current?: { 
                 label:       'Code Name',
                 description: 'Lowercase letters, numbers, and underscores only — must be unique in this server',
                 component:   { type: 4, custom_id: 'code_name', style: 1, max_length: 200, required: true, placeholder: 'business_code_name', value: current?.codeName },
+            },
+            {
+                type:        18,
+                label:       'Services (optional)',
+                description: `What the business provides or does — up to ${SERVICES_MAX_CHARS} characters`,
+                component:   { type: 4, custom_id: 'services', style: 2, max_length: SERVICES_MAX_CHARS, required: false, placeholder: 'Fresh bread daily, custom cakes to order, catering for events...', value: current?.services ?? undefined },
             },
             {
                 type:        18,

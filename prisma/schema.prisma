@@ -132,6 +132,7 @@ model Business {
   guildId         String
   discordRoleId   String?
   isOpen          Boolean            @default(false)
+  services        String?
   backgroundTheme String             @default("moon")
   roles           BusinessRole[]
   employees       BusinessEmployee[]
@@ -182,4 +183,15 @@ model BusinessEmployee {
   assignedAt     DateTime     @default(now())
 
   @@unique([businessId, characterId])
+}
+
+/// Where /business directory has been posted, so status and services changes can redraw every directory in the server.
+model BusinessDirectoryPost {
+  id        String   @id @default(cuid())
+  guildId   String
+  channelId String
+  messageId String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([guildId])
 }

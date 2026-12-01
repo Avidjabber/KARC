@@ -3,7 +3,7 @@ import { colors } from '../../../core/colors.js';
 import { DEFAULT_GRAPH_THEME, GRAPH_THEME_OPTIONS } from '../../../core/roleGraph.js';
 import { buildPagedPanel, paginate } from '../../../core/pagination.js';
 import { db } from '../../../db/index.js';
-import { findFactionByCode } from './shared.js';
+import { factionAdapter } from '../../../core/groups/adapter.js';
 
 // Each member is one text display, so components aren't the constraint — Discord's 4000-char text cap is.
 // The header can run ~470 chars (200-char name and code name), leaving 20 × ENTRY_MAX_LENGTH under the cap.
@@ -126,7 +126,7 @@ export async function buildStatsComponents(guild: Guild, faction: FactionWithSta
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
     const codeName = interaction.options.getString('code_name', true);
 
-    const found   = await findFactionByCode(codeName, interaction.guildId!);
+    const found   = await factionAdapter.findGroupByCode(interaction.guildId!, codeName);
     const faction = found ? await fetchInfoFaction(found.id) : null;
 
     if (!faction) {

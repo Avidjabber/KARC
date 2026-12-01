@@ -3,21 +3,27 @@ import { GroupKind } from './adapter.js';
 
 export type PublicView = 'ranks' | 'members';
 
-// How far back to look for a group's previous post — one fetch, Discord's per-request maximum.
+// How far back to look for a previous post — one fetch, Discord's per-request maximum.
 const SCAN_LIMIT = 100;
 
-/** The custom id of a public post's Update button — also how the post is recognised later. */
+/** The custom id of a faction's or business's public view's Update button — also how the post is recognised later. */
 export function updateButtonId(kind: GroupKind, view: PublicView, groupId: string): string {
     return `pv_upd:${kind}:${view}:${groupId}`;
 }
 
-/**
- * Deletes this group's earlier posts of the same view in the channel, leaving `keepMessageId` (the new post).
- * Posts are recognised by their Update button, whose custom id carries the group id — so this needs no
- * stored state and survives bot restarts. Only the last SCAN_LIMIT messages are checked.
- */
+/** Deletes this faction's or business's earlier posts of the same view in the channel, leaving `keepMessageId` (the new post). */
 export async function replacePublicPost(client: Client, kind: GroupKind, view: PublicView, channelId: string, groupId: string, keepMessageId: string): Promise<void> {
-    const marker = `"custom_id":"${updateButtonId(kind, view, groupId)}"`;
+    await replacePostsWithButton(client, channelId, updateButtonId(kind, view, groupId), keepMessageId, true);
+}
+
+/**
+ * Deletes the bot's earlier posts in the channel whose Update button id is `buttonId` — exactly, or as a prefix
+ * when `exact` is false (for ids that also carry a page number) — leaving `keepMessageId` (the new post).
+ * Posts are recognised by that button alone, so this needs no stored state and survives bot restarts.
+ * Only the last SCAN_LIMIT messages are checked.
+ */
+export async function replacePostsWithButton(client: Client, channelId: string, buttonId: string, keepMessageId: string, exact: boolean): Promise<void> {
+    const marker = `"custom_id":"${buttonId}${exact ? '"' : ''}`;
 
     try {
         const ch = await client.channels.fetch(channelId);

@@ -1,11 +1,9 @@
 import { ButtonInteraction, MessageComponentInteraction, ModalSubmitInteraction, StringSelectMenuInteraction } from 'discord.js';
 import { handleFactionCreateModal } from '../commands/Aggregate/Faction/createHandlers.js';
-import { handleFactionTransferAccept, handleFactionTransferReject } from '../commands/Aggregate/Faction/transferOwnershipHandlers.js';
 import { handleFactionInfoPage, handleFactionInfoStats, handleFactionInfoDone } from '../commands/Aggregate/Faction/infoHandlers.js';
 import { handleFactionInfoEdit, handleFactionEditModal } from '../commands/Aggregate/Faction/editHandlers.js';
 import { handleFactionListPage, handleFactionListInfo } from '../commands/Aggregate/Faction/listHandlers.js';
 import { handleHelpPage } from '../commands/TopLevel/Utility/help.js';
-import { handleFactionDeletePage, handleFactionDeletePick, handleFactionDeleteConfirm, handleFactionDeleteCancel } from '../commands/Aggregate/Faction/deleteHandlers.js';
 import {
     handleCharacterEditPage,
     handleCharacterEditPick,
@@ -29,9 +27,8 @@ import { handlePurgePage, handlePurgeDelete, handlePurgeConfirm, handlePurgeCanc
 
 import { handleBusinessCreateModal } from '../commands/Aggregate/Business/createHandlers.js';
 import { handleBusinessInfoPage, handleBusinessInfoStats, handleBusinessInfoStatus, handleBusinessInfoDone, handleBusinessInfoEdit, handleBusinessEditModal } from '../commands/Aggregate/Business/infoHandlers.js';
+import { handleDirectoryPage } from '../commands/Aggregate/Business/directory.js';
 import { handleBusinessListPage, handleBusinessListInfo } from '../commands/Aggregate/Business/list.js';
-import { handleBusinessTransferAccept, handleBusinessTransferReject } from '../commands/Aggregate/Business/transferOwnership.js';
-import { handleBusinessDeletePage, handleBusinessDeletePick, handleBusinessDeleteConfirm, handleBusinessDeleteCancel } from '../commands/Aggregate/Business/delete.js';
 import {
     handleRanksGroupPage, handleRanksPanel, handleRanksDone, handleRankOpen, handleRankToggle, handleRankPromotions,
     handleRankPromotionSet, handleRankAdd, handleRankAddModal, handleRankEdit, handleRankEditModal, handleRankDelete, handleRankDeleteConfirm,
@@ -41,6 +38,8 @@ import {
 } from '../core/groups/assign.js';
 import { handleProgressionMemberPage, handleProgressionMemberPick, handleProgressionRankPage, handleProgressionRankPick } from '../core/groups/progression.js';
 import { handlePublicViewPage, handlePublicViewPost, handlePublicViewUpdate, handlePublicViewMemberPage } from '../core/groups/publicViews.js';
+import { handleDeleteGroupPage, handleDeleteGroupPick, handleDeleteGroupConfirm, handleDeleteGroupCancel } from '../core/groups/deleteGroup.js';
+import { handleTransferAccept, handleTransferReject } from '../core/groups/transfer.js';
 import { handleRemovePage, handleRemovePick, handleRemoveConfirm, handleRemoveCancel, handleRemoveBrowseGroupPage, handleRemoveBrowseList } from '../core/groups/remove.js';
 
 type AnyComponentInteraction =
@@ -72,8 +71,6 @@ export const selectMenuHandlers: ComponentHandler[] = [
 
 // ── Button handlers ────────────────────────────────────────────────────────────
 export const buttonHandlers: ComponentHandler[] = [
-    { prefix: 'faction_transfer_accept:', handler: i => handleFactionTransferAccept(i as ButtonInteraction) },
-    { prefix: 'faction_transfer_reject:', handler: i => handleFactionTransferReject(i as ButtonInteraction) },
     { prefix: 'faction_info_page:',       handler: i => handleFactionInfoPage(i as ButtonInteraction) },
     { prefix: 'faction_info_stats:',      handler: i => handleFactionInfoStats(i as ButtonInteraction) },
     { prefix: 'faction_info_done:',        handler: i => handleFactionInfoDone(i as ButtonInteraction) },
@@ -81,10 +78,6 @@ export const buttonHandlers: ComponentHandler[] = [
     { prefix: 'faction_list_page:', handler: i => handleFactionListPage(i as ButtonInteraction) },
     { prefix: 'faction_list_info:', handler: i => handleFactionListInfo(i as ButtonInteraction) },
     { prefix: 'help_page:',       handler: i => handleHelpPage(i as ButtonInteraction) },
-    { prefix: 'faction_delete_page:',    handler: i => handleFactionDeletePage(i as ButtonInteraction) },
-    { prefix: 'faction_delete_pick:',    handler: i => handleFactionDeletePick(i as ButtonInteraction) },
-    { prefix: 'faction_delete_confirm:', handler: i => handleFactionDeleteConfirm(i as ButtonInteraction) },
-    { prefix: 'faction_delete_cancel',   handler: i => handleFactionDeleteCancel(i as ButtonInteraction) },
     { prefix: 'character_edit_page:',     handler: i => handleCharacterEditPage(i as ButtonInteraction) },
     { prefix: 'character_edit_pick:',     handler: i => handleCharacterEditPick(i as ButtonInteraction) },
     { prefix: 'character_delete_page:',   handler: i => handleCharacterDeletePage(i as ButtonInteraction) },
@@ -114,6 +107,8 @@ export const buttonHandlers: ComponentHandler[] = [
     { prefix: 'business_info_status:',     handler: i => handleBusinessInfoStatus(i as ButtonInteraction) },
     { prefix: 'business_info_done:',       handler: i => handleBusinessInfoDone(i as ButtonInteraction) },
     { prefix: 'business_info_edit:',       handler: i => handleBusinessInfoEdit(i as ButtonInteraction) },
+    { prefix: 'business_dir_page:',        handler: i => handleDirectoryPage(i as ButtonInteraction) },
+    { prefix: 'business_dir_update:',      handler: i => handleDirectoryPage(i as ButtonInteraction) },
     { prefix: 'business_list_page:',       handler: i => handleBusinessListPage(i as ButtonInteraction) },
     { prefix: 'business_list_info:',       handler: i => handleBusinessListInfo(i as ButtonInteraction) },
     // Shared rank tooling — ids carry the group kind (faction / business) as their first field
@@ -139,6 +134,12 @@ export const buttonHandlers: ComponentHandler[] = [
     { prefix: 'pd_mem:',      handler: i => handleProgressionMemberPick(i as ButtonInteraction) },
     { prefix: 'pd_topage:',   handler: i => handleProgressionRankPage(i as ButtonInteraction) },
     { prefix: 'pd_to:',       handler: i => handleProgressionRankPick(i as ButtonInteraction) },
+    { prefix: 'gd_page:',     handler: i => handleDeleteGroupPage(i as ButtonInteraction) },
+    { prefix: 'gd_pick:',     handler: i => handleDeleteGroupPick(i as ButtonInteraction) },
+    { prefix: 'gd_ok:',       handler: i => handleDeleteGroupConfirm(i as ButtonInteraction) },
+    { prefix: 'gd_cancel',    handler: i => handleDeleteGroupCancel(i as ButtonInteraction) },
+    { prefix: 'gt_ok:',       handler: i => handleTransferAccept(i as ButtonInteraction) },
+    { prefix: 'gt_no:',       handler: i => handleTransferReject(i as ButtonInteraction) },
     { prefix: 'pv_page:',     handler: i => handlePublicViewPage(i as ButtonInteraction) },
     { prefix: 'pv_post:',     handler: i => handlePublicViewPost(i as ButtonInteraction) },
     { prefix: 'pv_upd:',      handler: i => handlePublicViewUpdate(i as ButtonInteraction) },
@@ -150,10 +151,4 @@ export const buttonHandlers: ComponentHandler[] = [
     { prefix: 'rm_mem:',      handler: i => handleRemovePick(i as ButtonInteraction) },
     { prefix: 'rm_ok:',       handler: i => handleRemoveConfirm(i as ButtonInteraction) },
     { prefix: 'rm_cancel',    handler: i => handleRemoveCancel(i as ButtonInteraction) },
-    { prefix: 'business_transfer_accept:', handler: i => handleBusinessTransferAccept(i as ButtonInteraction) },
-    { prefix: 'business_transfer_reject:', handler: i => handleBusinessTransferReject(i as ButtonInteraction) },
-    { prefix: 'business_delete_page:',     handler: i => handleBusinessDeletePage(i as ButtonInteraction) },
-    { prefix: 'business_delete_pick:',     handler: i => handleBusinessDeletePick(i as ButtonInteraction) },
-    { prefix: 'business_delete_confirm:',  handler: i => handleBusinessDeleteConfirm(i as ButtonInteraction) },
-    { prefix: 'business_delete_cancel',    handler: i => handleBusinessDeleteCancel(i as ButtonInteraction) },
 ];

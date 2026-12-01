@@ -23,3 +23,20 @@ export async function addRoles(guild: Guild, userId: string, roleIds: Array<stri
         return false;
     }
 }
+
+/**
+ * Renames a faction's or business's Discord tag after its display name changed. `noun` is "faction" or "business".
+ * Returns a warning to show the user, or null when the rename worked (or there was nothing to rename).
+ */
+export async function renameTagRole(guild: Guild, roleId: string | null, oldName: string, newName: string, noun: string): Promise<string | null> {
+    if (!roleId || newName === oldName) return null;
+    try {
+        const role = await guild.roles.fetch(roleId);
+        if (!role) return `The ${noun} was updated, but its linked Discord ${noun} tag no longer exists — an Administrator can run \`/admin sync\` to recreate it.`;
+        await role.edit({ name: newName, reason: `KARC: ${noun} renamed from "${oldName}"` });
+        return null;
+    } catch (err) {
+        console.error('[renameTagRole] Discord role rename failed:', err);
+        return `The ${noun} was updated, but the Discord ${noun} tag could not be renamed. Make sure the bot has Manage Roles permission.`;
+    }
+}
